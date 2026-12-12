@@ -34,6 +34,7 @@ export const env = createEnv({
     EMAIL_SERVER_PORT: z.string().optional(),
     EMAIL_SERVER_USER: z.string().optional(),
     EMAIL_SERVER_PASSWORD: z.string().optional(),
+    TURNSTILE_SECRET_KEY: z.string().optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     AUTHENTIK_ID: z.string().optional(),
@@ -71,6 +72,7 @@ export const env = createEnv({
     EXPO_ACCESS_TOKEN: z.string().optional(),
     FEEDBACK_EMAIL: z.string().optional(),
     /** Bearer token for the internal admin API under /api/admin. The API is off when unset. */
+    RAILWAY_ENVIRONMENT_ID: z.string().optional(),
     ADMIN_API_TOKEN: z.string().min(32).optional(),
     /** Comma-separated emails of our own accounts, left out of the admin stats' API numbers. */
     ADMIN_STATS_EXCLUDE_EMAILS: z.string().optional(),
@@ -124,7 +126,9 @@ export const env = createEnv({
    * isn't built with invalid env vars. To expose them to the client, prefix them with
    * `NEXT_PUBLIC_`.
    */
-  client: {},
+  client: {
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().optional(),
+  },
 
   /**
    * You can't destruct `process.env` as a regular object in the Next.js edge runtimes (e.g.
@@ -145,6 +149,8 @@ export const env = createEnv({
     EMAIL_SERVER_PORT: process.env.EMAIL_SERVER_PORT,
     EMAIL_SERVER_USER: process.env.EMAIL_SERVER_USER,
     EMAIL_SERVER_PASSWORD: process.env.EMAIL_SERVER_PASSWORD,
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+    TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     AUTHENTIK_ID: process.env.AUTHENTIK_ID,
@@ -166,6 +172,7 @@ export const env = createEnv({
     WEB_PUSH_PUBLIC_KEY: process.env.WEB_PUSH_PUBLIC_KEY,
     EXPO_ACCESS_TOKEN: process.env.EXPO_ACCESS_TOKEN,
     FEEDBACK_EMAIL: process.env.FEEDBACK_EMAIL,
+    RAILWAY_ENVIRONMENT_ID: process.env.RAILWAY_ENVIRONMENT_ID,
     ADMIN_API_TOKEN: process.env.ADMIN_API_TOKEN,
     ADMIN_STATS_EXCLUDE_EMAILS: process.env.ADMIN_STATS_EXCLUDE_EMAILS,
     DISCORD_WEBHOOK_URL: process.env.DISCORD_WEBHOOK_URL,
