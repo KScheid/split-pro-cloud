@@ -1,5 +1,13 @@
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { type Prisma } from '@prisma/client';
+import { TRPCError } from '@trpc/server';
 import { env } from '~/env';
 
 let S3: S3Client | null = null;
@@ -7,7 +15,9 @@ let S3: S3Client | null = null;
 export const isStorageConfigured = () =>
   env.R2_URL && env.R2_ACCESS_KEY && env.R2_SECRET_KEY && env.R2_BUCKET;
 
-// console.log(isStorageConfigured());
+// Released apps join storagePublicUrl + "/" + fileKey, including when opening the viewer.
+export const receiptBaseUrl = () =>
+  isStorageConfigured() ? `${env.R2_URL!.replace(/\/+$/, '')}/${env.R2_BUCKET}` : null;
 
 const getClient = () => {
   if (!S3 && env.R2_URL && env.R2_ACCESS_KEY && env.R2_SECRET_KEY && env.R2_BUCKET) {
@@ -19,13 +29,14 @@ const getClient = () => {
         secretAccessKey: env.R2_SECRET_KEY,
       },
       forcePathStyle: true, // needed for minio
+      requestChecksumCalculation: 'WHEN_REQUIRED',
     });
   }
 
   return S3;
 };
 
-export const getDocumentUploadUrl = async (key: string, fileType: string, fileSize?: number) => {
+export const getDocumentUploadUrl = async (key: string, fileType: string) => {
   const s3Client = getClient();
 
   if (!s3Client) {
@@ -39,8 +50,118 @@ export const getDocumentUploadUrl = async (key: string, fileType: string, fileSi
       Key: key,
       ContentType: fileType,
     }),
-    { expiresIn: 3600 },
+    { expiresIn: 600 },
   );
 
   return url;
+};
+
+// Older uploads used fileName.split('.').pop(): an extensionless photo put its entire
+// filename after the UUID. Only the uploader/UUID prefix has a predictable shape.
+const uploadKey = /^\d+\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?:\.[^/\\]*)?$/i;
+export const RECEIPT_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const receiptKey = (value: string | null) => {
+  if (!value) return null;
+  try {
+    // Decode before separating the uploader and filename: even the slash can be escaped.
+    const url = /^https?:\/\//i.test(value);
+    const path = decodeURIComponent(url ? new URL(value).pathname : value);
+    const key = url ? path.split('/').slice(-2).join('/') : path;
+    return uploadKey.test(key) ? key : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Clients echo the signed path on edit. It can only keep the same attachment, never grant access. */
+export const receiptForSave = (userId: number, input?: string, stored: string | null = null) => {
+  if (undefined === input || input === stored) return stored;
+  if ('' === input) return null;
+  const previous = receiptKey(stored);
+  if (previous && receiptKey(input.split('?')[0]!) === previous) return stored;
+
+  // A new reference must be younger than the sweep cutoff, even if the save races the
+  // delete batch. The issue time is part of the actual PUT key: changing it names a
+  // different object. Allow an hour for clock skew and in-flight transactions.
+  const issued = /\.(\d{13})\.[a-z0-9]{1,12}$/i.exec(input)?.[1];
+  if (
+    !issued ||
+    Date.now() - Number(issued) >= RECEIPT_GRACE_MS - 60 * 60 * 1000 ||
+    !input.startsWith(`${userId}/`) ||
+    !uploadKey.test(input) ||
+    /[?#%]/.test(input)
+  ) {
+    throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid receipt' });
+  }
+  return input;
+};
+
+/** Only call after the expense detail access check. Lists and exports don't need a signed URL. */
+export const withSignedReceipt = async <
+  T extends { fileKey: string | null; deletedAt: Date | null },
+>(
+  expense: T,
+) => {
+  const key = !expense.deletedAt && receiptKey(expense.fileKey);
+  if (!key) return { ...expense, fileKey: null };
+  const base = receiptBaseUrl();
+  const client = getClient();
+  if (!base || !client) return { ...expense, fileKey: null };
+
+  const url = await getSignedUrl(
+    client,
+    new GetObjectCommand({
+      Bucket: env.R2_BUCKET,
+      Key: key,
+      ResponseCacheControl: 'private, no-store',
+    }),
+    { expiresIn: 600 },
+  );
+  return { ...expense, fileKey: url.startsWith(`${base}/`) ? url.slice(base.length + 1) : null };
+};
+
+/** Only detach private references. Storage cleanup belongs exclusively to the daily sweep. */
+export const detachPrivateReceipts = async (tx: Prisma.TransactionClient, userId: number) => {
+  const prefix = `${userId}/`;
+  const other = { id: { not: userId }, deletedAt: null };
+  const inaccessible = {
+    NOT: { paidByUser: other },
+    expenseParticipants: { none: { user: other } },
+    // Explicitly include personal expenses: NULL groupId never matches a NOT IN subquery.
+    OR: [{ groupId: null }, { group: { groupUsers: { none: { user: other } } } }],
+  } satisfies Prisma.ExpenseWhereInput;
+  const where = { ...inaccessible, deletedAt: null, fileKey: { not: null } };
+  const candidates = await tx.expense.findMany({ where, select: { fileKey: true } });
+  const files = candidates.flatMap(({ fileKey }) =>
+    fileKey && receiptKey(fileKey)?.startsWith(prefix) ? [fileKey] : [],
+  );
+  if (files.length) {
+    await tx.expense.updateMany({
+      where: { ...where, fileKey: { in: files } },
+      data: { fileKey: null },
+    });
+  }
+};
+
+export const receiptBucket = () => {
+  const client = getClient();
+  if (!client) return null;
+  const Bucket = env.R2_BUCKET;
+  return {
+    list: (ContinuationToken?: string) =>
+      client.send(new ListObjectsV2Command({ Bucket, ContinuationToken, MaxKeys: 1000 }), {
+        abortSignal: AbortSignal.timeout(30_000),
+      }),
+    remove: async (keys: string[]) => {
+      const { Errors } = await client.send(
+        new DeleteObjectsCommand({
+          Bucket,
+          Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+        }),
+        { abortSignal: AbortSignal.timeout(30_000) },
+      );
+      return Errors?.length ?? 0;
+    },
+  };
 };

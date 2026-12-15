@@ -22,7 +22,7 @@ import {
 } from '../services/accessControl';
 import { TRPCError } from '@trpc/server';
 import { randomUUID } from 'crypto';
-import { getDocumentUploadUrl } from '~/server/storage';
+import { getDocumentUploadUrl, receiptBaseUrl, withSignedReceipt } from '~/server/storage';
 import { FILE_SIZE_LIMIT } from '~/lib/constants';
 import { sendInviteEmail } from '~/server/mailer';
 import { pushNotification } from '~/server/notification';
@@ -189,8 +189,8 @@ export const userRouter = createTRPCRouter({
       await addFriendship(session.user.id, user.id);
 
       if (input.sendInviteEmail) {
-        sendInviteEmail(input.email, session.user.name ?? session.user.email ?? '').catch((err) => {
-          console.error('Error sending invite email', err);
+        sendInviteEmail(input.email, session.user.name ?? session.user.email ?? '').catch(() => {
+          console.error('Error sending invite email from user', session.user.id);
         });
       }
 
@@ -263,7 +263,11 @@ export const userRouter = createTRPCRouter({
         if (error instanceof TRPCError) {
           throw error;
         }
-        console.error(error);
+        console.error(
+          'Failed to save expense',
+          input.expenseId,
+          error instanceof Error && error.name,
+        );
         throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Failed to create expense' });
       }
     }),
@@ -302,9 +306,9 @@ export const userRouter = createTRPCRouter({
 
       // Only the two people's rows are loaded above; every row comes with `payers` when several
       // people paid, to name them and work out who owes whom.
-      return (await withPayers(db, expenses)).filter(
-        movesMoneyBetween(ctx.session.user.id, input.friendId),
-      );
+      return (await withPayers(db, expenses))
+        .filter(movesMoneyBetween(ctx.session.user.id, input.friendId))
+        .map((expense) => ({ ...expense, fileKey: null }));
     }),
 
   getBalancesWithFriend: protectedProcedure
@@ -354,7 +358,7 @@ export const userRouter = createTRPCRouter({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Expense not found' });
       }
 
-      return expense;
+      return withSignedReceipt(expense);
     }),
 
   updateUserDetail: protectedProcedure
@@ -439,7 +443,7 @@ export const userRouter = createTRPCRouter({
     );
     return expenses.map((row, index) => ({
       ...row,
-      expense: { ...row.expense, payers: payers[index]!.payers },
+      expense: { ...row.expense, fileKey: null, payers: payers[index]!.payers },
     }));
   }),
 
@@ -447,19 +451,18 @@ export const userRouter = createTRPCRouter({
     .input(z.object({ fileName: z.string(), fileType: z.string(), fileSize: z.number() }))
     .mutation(async ({ input, ctx }) => {
       const randomId = randomUUID();
-      const extension = input.fileName.split('.').pop();
-      const key = `${ctx.session.user.id}/${randomId}.${extension}`;
+      const extension = /\.([a-z0-9]{1,12})$/i.exec(input.fileName)?.[1] ?? 'img';
+      const key = `${ctx.session.user.id}/${randomId}.${Date.now()}.${extension}`;
 
       if (input.fileSize > FILE_SIZE_LIMIT) {
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'File size limit exceeded' });
       }
 
       try {
-        const fileUrl = await getDocumentUploadUrl(key, input.fileType, input.fileSize);
-        console.log('fileUrl', fileUrl, key);
+        const fileUrl = await getDocumentUploadUrl(key, input.fileType);
         return { fileUrl, key };
-      } catch (e) {
-        console.error('Error getting upload url:', e);
+      } catch {
+        console.error('Error getting upload URL', key);
         throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: 'Error getting upload url' });
       }
     }),
@@ -476,16 +479,12 @@ export const userRouter = createTRPCRouter({
         },
       });
 
-      console.log('expenseParticipant', expenseParticipant);
-
       if (!expenseParticipant) {
         throw new TRPCError({
           code: 'UNAUTHORIZED',
           message: 'You are not the participant of the expense',
         });
       }
-
-      console.log('Deleting expense', input.expenseId);
 
       await deleteExpense(input.expenseId, ctx.session.user.id);
     }),
@@ -693,7 +692,7 @@ export const userRouter = createTRPCRouter({
   getAppConfig: protectedProcedure.query(() => ({
     categorySuggestions: !!env.TYPESAFE_API_KEY,
     invitesEnabled: env.ENABLE_SENDING_INVITES,
-    storagePublicUrl: env.R2_PUBLIC_URL ? env.R2_PUBLIC_URL : null,
+    storagePublicUrl: receiptBaseUrl(),
     /** "Paid by: multiple people" in the app, on with the web's MULTI_PAYER_UI_ENABLED. */
     multiPayerEnabled: isMultiPayerUiEnabled(),
   })),

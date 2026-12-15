@@ -164,8 +164,6 @@ const BalancePage: NextPageWithUser<{
     );
   }
 
-  console.log('expensesQuery.data', expensesQuery.data);
-
   return (
     <>
       <Head>

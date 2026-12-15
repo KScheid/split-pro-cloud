@@ -5,6 +5,7 @@ import { timingSafeEqual } from 'crypto';
 import { env } from '~/env';
 import { authOptions, generateEmailToken } from '~/server/auth';
 import { db } from '~/server/db';
+import { detachPrivateReceipts } from '~/server/storage';
 import { sendAccountDeletedEmail, sendAccountDeletionCodeEmail } from '~/server/mailer';
 import { isReviewLoginEmail, reviewLoginCode } from '~/server/mobileAuth';
 import {
@@ -400,6 +401,7 @@ const anonymiseAccount = async (
     },
   });
 
+  await detachPrivateReceipts(tx, userId);
   return { pausedIds: [...new Set([...pausedIds, ...archivedPausedIds])] };
 };
 

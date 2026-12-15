@@ -18,6 +18,7 @@ import {
   sendRecurringStatusPushNotification,
 } from './notificationService';
 import { checkRule } from './recurringService';
+import { runReceiptSweepIfDue } from './receiptSweep';
 import { insertExpense } from './splitService';
 
 /** Set to "false" to stop adding occurrences without a deploy. Missing means enabled. */
@@ -142,7 +143,10 @@ const processRule = async (ruleId: number, now: Date): Promise<RuleOutcome> => {
       return { kind: 'paused' };
     }
 
-    console.error(`Recurring expense ${ruleId}: failed to add an occurrence`, error);
+    console.error(
+      `Recurring expense ${ruleId}: failed to add an occurrence`,
+      error instanceof Error && error.name,
+    );
     return { kind: 'failed' };
   }
 };
@@ -238,8 +242,12 @@ export function startRecurringRunner(intervalMs = 5 * 60 * 1000) {
       if (result.created || result.paused || result.failed) {
         console.info('Recurring expenses:', result);
       }
+      // Bucket I/O must never hold up the next recurring expense tick.
+      if (!result.skipped) {
+        void runReceiptSweepIfDue().catch(() => console.error('Receipt sweep failed'));
+      }
     } catch (error) {
-      console.error('Recurring expenses: tick failed', error);
+      console.error('Recurring expenses: tick failed', error instanceof Error && error.name);
     } finally {
       isRunning = false;
     }

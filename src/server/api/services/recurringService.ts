@@ -8,6 +8,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
+import { detachPrivateReceipts } from '~/server/storage';
 import {
   RECURRING_FREQUENCIES,
   fromDbDate,
@@ -619,6 +620,7 @@ export async function deleteUserAccount(userId: number) {
     });
     // No foreign key to cascade from, see UserPlatformDay
     await tx.userPlatformDay.deleteMany({ where: { userId } });
+    await detachPrivateReceipts(tx, userId);
     const user = await tx.user.delete({ where: { id: userId } });
     return { user, pausedIds, deletedGroups: groups };
   });
