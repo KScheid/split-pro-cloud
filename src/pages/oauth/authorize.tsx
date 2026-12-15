@@ -134,7 +134,7 @@ const AuthorizePage: React.FC<Props> = (props) => {
               onSelect={() => setAccess('read')}
               icon={<Eye className="h-4 w-4" />}
               title="Read only"
-              hint="See your balances, friends, groups and expenses"
+              hint="See your profile, friends, groups, balances and expenses"
             />
             {props.wantsWrite ? (
               <AccessOption
@@ -142,14 +142,14 @@ const AuthorizePage: React.FC<Props> = (props) => {
                 onSelect={() => setAccess('write')}
                 icon={<PencilLine className="h-4 w-4" />}
                 title="Read and write"
-                hint="Also add, change and delete expenses and record settle-ups"
+                hint="Also add, edit or delete expenses and record settle-ups"
               />
             ) : null}
           </div>
         </fieldset>
         <p className="mt-4 text-xs text-muted-foreground">
-          SplitPro only keeps track of who owes whom: it never moves money. You can disconnect the
-          app any time in Account &gt; API &amp; AI.
+          The app&apos;s privacy policy applies to data it receives. Disconnect anytime in Account ›
+          API &amp; AI.
         </p>
         <div className="mt-6 flex gap-3">
           <Button type="submit" name="decision" value="deny" variant="secondary" className="flex-1">
