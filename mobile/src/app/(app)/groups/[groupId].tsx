@@ -1,12 +1,14 @@
+import { SegmentedControl } from '@expo/ui/community/segmented-control';
+import { isSameDay, isToday, isYesterday } from 'date-fns';
 import { Stack, router, useIsPreview } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isNewMonth } from '~/utils/dates';
 import { getNetForUser } from '~/utils/expenseLabels';
 
-import { ExpenseListItem, MonthHeader, useCurrentUser } from '@/components/expense';
+import { ExpenseListItem, useCurrentUser } from '@/components/expense';
 import { ArchivedNotice } from '@/components/group/ArchivedNotice';
 import { SpendingSheet } from '@/components/expense/SpendingSheet';
 import { GroupBalances, GroupSummary } from '@/components/group/GroupSummary';
@@ -23,13 +25,15 @@ import {
   FullScreenSpinner,
   HeaderActions,
   QuickActions,
+  SectionHeader,
   Screen,
   SectionCell,
   Spinner,
   icons,
 } from '@/components/ui';
 import { type RouterOutputs, api } from '@/lib/api';
-import { colors, spacing } from '@/theme/tokens';
+import { formatDate } from '@/lib/dates';
+import { colors, layout, spacing } from '@/theme/tokens';
 
 type Expense = RouterOutputs['group']['getExpenses'][number];
 
@@ -39,6 +43,8 @@ const GroupDetail = () => {
   const groupId = useGroupIdParam();
   const user = useCurrentUser();
   const [statsOpen, setStatsOpen] = useState(false);
+  const [segment, setSegment] = useState(0);
+  const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
 
   const { query: groupQuery, group, notFound } = useGroupDetails(groupId);
@@ -51,14 +57,14 @@ const GroupDetail = () => {
   const isPreview = useIsPreview();
 
   const expenses = useMemo(() => expensesQuery.data ?? [], [expensesQuery.data]);
-  // One inset-grouped section per month, like a statement.
+  // The server returns expenses newest first.
   const sections = useMemo(
     () =>
       expenses.reduce<{ key: string; date: Date; data: Expense[] }[]>((result, expense, index) => {
         const previous = expenses[index - 1];
         const last = result[result.length - 1];
 
-        if (!last || isNewMonth(expense.expenseDate, previous?.expenseDate)) {
+        if (!last || !previous || !isSameDay(expense.expenseDate, previous.expenseDate)) {
           result.push({ key: expense.id, date: expense.expenseDate, data: [expense] });
         } else {
           last.data.push(expense);
@@ -80,7 +86,7 @@ const GroupDetail = () => {
 
   const header = isPreview ? null : (
     <>
-      <Stack.Screen options={{ title: group?.name ?? t('screens.group') }} />
+      <Stack.Screen options={{ title: '', headerTransparent: true, headerShadowVisible: false }} />
       {group ? (
         <HeaderActions
           actions={[
@@ -134,10 +140,8 @@ const GroupDetail = () => {
       <Screen edges={[]} background="grouped">
         {header}
         <EmptyState
-          icon={notFound ? icons.groups : icons.error}
-          title={notFound ? t('groups.not_found') : t('groups.group_load_error')}
-          description={notFound ? t('groups.not_found_description') : groupQuery.error?.message}
-          actionLabel={notFound ? undefined : t('common.retry')}
+          id={notFound ? 'group-missing' : 'group-error'}
+          error={groupQuery.error}
           onAction={notFound ? undefined : onRefresh}
         />
       </Screen>
@@ -157,14 +161,23 @@ const GroupDetail = () => {
   const hasNoMembers =
     !exit.isArchived &&
     1 === group.groupUsers.length &&
-    !expensesQuery.isLoading &&
+    expensesQuery.isSuccess &&
     !expenses.length;
 
   const listHeader = (
     <View style={styles.header}>
-      <GroupSummary name={group.name} userId={user.id} groupBalances={group.groupBalances} />
+      <GroupSummary
+        group={group}
+        userId={user.id}
+        groupBalances={group.groupBalances}
+        members={members}
+        showClear={0 === segment && !!expenses.length && !exit.isArchived}
+        onInfo={() => router.push({ pathname: '/groups/[groupId]/info', params })}
+      />
       {exit.isArchived ? (
-        <ArchivedNotice onUnarchive={exit.unarchive} loading={exit.unarchiving} />
+        !expenses.length && expensesQuery.isSuccess ? null : (
+          <ArchivedNotice onUnarchive={exit.unarchive} loading={exit.unarchiving} />
+        )
       ) : (
         <View style={styles.actions}>
           <QuickActions
@@ -188,11 +201,20 @@ const GroupDetail = () => {
           />
         </View>
       )}
-      {/* One child each, so the header's `gap` doesn't add to the sections' own spacing */}
-      <View>
-        {hasNoMembers ? <NoMembers group={group} /> : null}
-        <GroupBalances userId={user.id} groupBalances={group.groupBalances} members={members} />
+      <View style={styles.actions}>
+        <SegmentedControl
+          values={[t('balances.expenses'), t('tabs.balances')]}
+          selectedIndex={segment}
+          tintColor={colors.tintContainer as string}
+          onChange={({ nativeEvent }) => setSegment(nativeEvent.selectedSegmentIndex)}
+        />
       </View>
+      {hasNoMembers ? <NoMembers group={group} /> : null}
+      {1 === segment &&
+      !hasNoMembers &&
+      (!!expenses.length || group.groupBalances.some((b) => b.amount)) ? (
+        <GroupBalances userId={user.id} groupBalances={group.groupBalances} members={members} />
+      ) : null}
     </View>
   );
 
@@ -212,10 +234,8 @@ const GroupDetail = () => {
     if (expensesQuery.isError) {
       return (
         <EmptyState
-          icon={icons.error}
-          title={t('groups.group_load_error')}
-          description={expensesQuery.error.message}
-          actionLabel={t('common.retry')}
+          id="group-expenses-error"
+          error={expensesQuery.error}
           onAction={() => void expensesQuery.refetch()}
         />
       );
@@ -223,11 +243,11 @@ const GroupDetail = () => {
 
     return (
       <EmptyState
-        icon={icons.receipt}
-        title={t('groups.no_expenses')}
-        description={exit.isArchived ? undefined : t('groups.no_expenses_description')}
-        actionLabel={exit.isArchived ? undefined : t('groups.add_expense')}
-        onAction={exit.isArchived ? undefined : () => router.push({ pathname: '/add', params })}
+        id={exit.isArchived ? 'group-archived-empty' : 'group-new'}
+        loading={exit.unarchiving}
+        onAction={
+          exit.isArchived ? exit.unarchive : () => router.push({ pathname: '/add', params })
+        }
       />
     );
   })();
@@ -237,15 +257,32 @@ const GroupDetail = () => {
       {header}
       <SectionList
         style={styles.list}
-        sections={sections}
+        sections={0 === segment ? sections : []}
         keyExtractor={(expense) => expense.id}
         // Scrolls under the transparent header.
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior="never"
         stickySectionHeadersEnabled={false}
-        renderSectionHeader={({ section }) => <MonthHeader date={section.date} />}
+        renderSectionHeader={({ section: { date } }) => (
+          <SectionHeader
+            large
+            title={
+              isToday(date)
+                ? t('activity.today')
+                : isYesterday(date)
+                  ? t('activity.yesterday')
+                  : formatDate(date)
+            }
+          />
+        )}
         renderItem={({ item, index, section }) => (
-          <SectionCell first={0 === index} last={index === section.data.length - 1}>
+          <SectionCell
+            list
+            dividerInset={58}
+            first={0 === index}
+            last={index === section.data.length - 1}
+          >
             <ExpenseListItem
+              groupedByDay
               expense={item}
               currentUserId={user.id}
               paidBy={item.paidByUser}
@@ -262,11 +299,22 @@ const GroupDetail = () => {
           </SectionCell>
         )}
         ListHeaderComponent={listHeader}
-        ListEmptyComponent={empty ?? undefined}
+        ListEmptyComponent={
+          0 === segment || (!expenses.length && !group.groupBalances.some((b) => b.amount))
+            ? (empty ?? undefined)
+            : undefined
+        }
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            progressViewOffset={insets.top}
+          />
+        }
       />
       <SpendingSheet
+        archived={exit.isArchived}
         groupId={groupId}
         firstExpenseAt={expenses[expenses.length - 1]?.createdAt}
         visible={statsOpen}
@@ -286,12 +334,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[12],
   },
   header: {
-    gap: spacing[5],
-    paddingTop: spacing[2],
+    gap: spacing[4],
     paddingBottom: spacing[2],
   },
   actions: {
-    paddingHorizontal: spacing[4],
+    paddingHorizontal: layout.sectionMargin,
   },
   loading: {
     paddingVertical: spacing[8],

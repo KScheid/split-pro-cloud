@@ -1,11 +1,12 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Avatar, ListRow, Section, Text } from '@/components/ui';
 import { type RouterOutputs } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
-import { type ColorName, spacing } from '@/theme/tokens';
+import { balanceColor, spacing } from '@/theme/tokens';
 
 import { joinAmounts } from './BalanceTotals';
 
@@ -24,7 +25,13 @@ export const FriendSummary: React.FC<{ friend: Friend; balances: Balance[] }> = 
 
   return (
     <View style={styles.summary}>
-      <Avatar name={friend.name} email={friend.email} image={friend.image} size={88} />
+      <Avatar
+        id={friend.id}
+        name={friend.name}
+        email={friend.email}
+        image={friend.image}
+        size={88}
+      />
       <Text variant="title1" align="center" numberOfLines={2} accessibilityRole="header">
         {friend.name ?? friend.email}
       </Text>
@@ -44,20 +51,11 @@ export const FriendSummary: React.FC<{ friend: Friend; balances: Balance[] }> = 
           </Text>
         </Text>
       ) : null}
-      {!youOwe.length && !youLent.length ? (
-        <Text variant="callout" color="secondaryLabel" align="center">
-          {t('balances.friend.all_settled')}
-        </Text>
-      ) : null}
     </View>
   );
 };
 
-const signedLabel = (
-  amount: number,
-  currency: string,
-  t: ReturnType<typeof useTranslation>['t'],
-) => {
+const signedLabel = (amount: number, currency: string, t: TFunction) => {
   if (0 === amount) {
     return t('balances.settle.settled');
   }
@@ -67,9 +65,6 @@ const signedLabel = (
     ? t('balances.settle.you_get_amount', { amount: formatted })
     : t('balances.settle.you_owe_amount', { amount: formatted });
 };
-
-const amountColor = (amount: number): ColorName =>
-  0 === amount ? 'secondaryLabel' : 0 < amount ? 'positive' : 'negative';
 
 /**
  * Where the balance with this friend comes from, each shared group and outside groups: one
@@ -127,7 +122,7 @@ const BreakdownRow: React.FC<{ label: string; amount: number; currency: string }
     <ListRow
       title={label}
       right={
-        <Text variant="subheadline" color={amountColor(amount)} tabular numberOfLines={1}>
+        <Text variant="subheadline" color={balanceColor(amount)} tabular numberOfLines={1}>
           {signedLabel(amount, currency, t)}
         </Text>
       }

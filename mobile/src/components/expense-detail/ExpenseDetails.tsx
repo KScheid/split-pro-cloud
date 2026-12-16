@@ -1,19 +1,20 @@
+import { emptyCopy } from '@/i18n/empty';
 import { SplitType } from '@prisma/client';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { expenseFlows } from '~/utils/expenseFlows';
+import { getNetForUser } from '~/utils/expenseLabels';
 import { orderPayers } from '~/utils/multiPayer';
 
-import { CategoryIcon } from '@/components/expense';
 import { formatPayersPaid } from '@/components/expense/payersText';
-import { Avatar, Icon, type IconName, ListRow, Money, Section, Text, icons } from '@/components/ui';
+import { Avatar, Icon, type IconName, ListRow, Section, Text, icons } from '@/components/ui';
 import { type RouterOutputs } from '@/lib/api';
 import { formatDate } from '@/lib/dates';
-import { formatMoney, formatSignedMoney } from '@/lib/money';
-import { colors, radii, spacing } from '@/theme/tokens';
+import { compactMoney, compactSignedMoney } from '@/lib/money';
+import { balanceColor, colors, radii, spacing } from '@/theme/tokens';
 
 import { type ParticipantLine, getParticipantLines } from './expenseDetail';
 import { ReceiptRow } from './ReceiptImage';
@@ -21,8 +22,7 @@ import { ExpenseRecurringRule } from './RecurringRule';
 
 type Expense = RouterOutputs['user']['getExpenseDetails'];
 
-const AVATAR_SIZE = 32;
-const HERO_TILE_SIZE = 64;
+const AVATAR_SIZE = 36;
 
 const nameOf = (user: { name: string | null; email: string | null }) =>
   user.name ?? user.email ?? '';
@@ -45,7 +45,7 @@ const StatusNotice: React.FC<{ icon: IconName; title: string; description: strin
 );
 
 const PersonRow: React.FC<{
-  user: { name: string | null; email: string | null; image: string | null };
+  user: { id: number; name: string | null; email: string | null; image: string | null };
   isYou: boolean;
   subtitle?: string;
   right: React.ReactNode;
@@ -54,15 +54,23 @@ const PersonRow: React.FC<{
 
   return (
     <ListRow
-      left={<Avatar name={user.name} email={user.email} image={user.image} size={AVATAR_SIZE} />}
-      title={isYou ? t('expense.detail.you_name', { name: nameOf(user) }) : nameOf(user)}
+      left={
+        <Avatar
+          id={user.id}
+          name={user.name}
+          email={user.email}
+          image={user.image}
+          size={AVATAR_SIZE}
+        />
+      }
+      title={isYou ? t('expense.payer_you') : nameOf(user)}
       subtitle={subtitle}
       right={right}
     />
   );
 };
 
-/** One person's share: a plain amount, not good or bad for anyone (see "Balances" below). */
+/** Shares stay neutral. A settlement received by the current user is money back. */
 const ShareRow: React.FC<{ line: ParticipantLine; expense: Expense }> = ({ line, expense }) => {
   const { t } = useTranslation();
   const amount = 'share' === line.kind ? line.share : line.amount;
@@ -80,8 +88,15 @@ const ShareRow: React.FC<{ line: ParticipantLine; expense: Expense }> = ({ line,
       isYou={line.isYou}
       subtitle={subtitle}
       right={
-        <Text weight="semibold" tabular numberOfLines={1}>
-          {formatMoney(amount, expense.currency)}
+        <Text
+          weight="semibold"
+          color={
+            line.isYou && 'received' === line.kind && !expense.deletedBy ? 'positive' : 'label'
+          }
+          tabular
+          numberOfLines={1}
+        >
+          {compactMoney(amount, expense.currency)}
         </Text>
       }
     />
@@ -95,7 +110,9 @@ export const ExpenseDetails: React.FC<{ expense: Expense; userId: number }> = ({
 }) => {
   const { t } = useTranslation();
   const isSettlement = SplitType.SETTLEMENT === expense.splitType;
-  const total = formatSignedMoney(expense.amount, expense.currency);
+  const total = compactSignedMoney(expense.amount, expense.currency);
+  const [expanded, setExpanded] = useState(false);
+  const net = getNetForUser(expense, userId);
   const lines = getParticipantLines(expense, userId);
   const isInvolved =
     userId === expense.paidBy ||
@@ -118,42 +135,64 @@ export const ExpenseDetails: React.FC<{ expense: Expense; userId: number }> = ({
   return (
     <View style={styles.container}>
       <View style={styles.hero}>
-        <View style={[styles.tile, isSettlement ? styles.settlementTile : null]}>
-          {isSettlement ? (
-            <Icon name={icons.settle} size={28} color={colors.positive} weight="semibold" />
-          ) : (
-            <CategoryIcon category={expense.category} color={colors.secondaryLabel} size={30} />
-          )}
-        </View>
         <Text variant="title3" align="center" accessibilityRole="header">
           {expense.name}
         </Text>
-        <Text variant="largeTitle" align="center" tabular accessibilityLabel={total}>
+        <Text
+          variant="largeTitle"
+          weight="semibold"
+          style={styles.total}
+          align="center"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          tabular
+          accessibilityLabel={total}
+        >
           {total}
         </Text>
-        <Text variant="subheadline" color="secondaryLabel" align="center">
-          {formatDate(expense.expenseDate)}
-        </Text>
+        <Pressable
+          disabled={!expense.group}
+          accessibilityRole={expense.group ? 'link' : undefined}
+          hitSlop={8}
+          onPress={() =>
+            router.push({
+              pathname: '/groups/[groupId]',
+              params: { groupId: String(expense.groupId) },
+            })
+          }
+        >
+          <Text variant="subheadline" color="secondaryLabel" align="center">
+            {expense.group ? `${expense.group.name} · ` : ''}
+            {formatDate(expense.expenseDate)}
+          </Text>
+        </Pressable>
       </View>
 
       {expense.deletedByUser ? (
         <StatusNotice
           icon={icons.trash}
-          title={t('expense.detail.deleted_title')}
-          description={t('expense.detail.deleted_by', {
-            name: nameOf(expense.deletedByUser),
-            date: formatDate(expense.deletedAt ?? expense.createdAt),
-          })}
+          title={emptyCopy(t, 'expense-deleted').title}
+          description={
+            emptyCopy(t, 'expense-deleted', {
+              name: nameOf(expense.deletedByUser),
+              date: formatDate(expense.deletedAt ?? expense.createdAt),
+            }).line
+          }
         />
       ) : !isInvolved ? (
         <StatusNotice
           icon={icons.personMissing}
-          title={t('expense.detail.not_involved_title')}
-          description={t('expense.detail.not_involved_description')}
+          title={emptyCopy(t, 'expense-observer').title}
+          description={emptyCopy(t, 'expense-observer').line}
         />
       ) : null}
 
-      <Section header={t('expense.detail.paid_by')} footer={payersPaid ?? undefined}>
+      <Section
+        prominent
+        dividerInset={64}
+        header={t('expense.detail.paid_by')}
+        footer={payersPaid ?? undefined}
+      >
         {payersPaid ? (
           payers.map((payer) => (
             <PersonRow
@@ -161,13 +200,9 @@ export const ExpenseDetails: React.FC<{ expense: Expense; userId: number }> = ({
               user={payer.user}
               isYou={userId === payer.userId}
               right={
-                <Money
-                  amount={payer.paid ?? 0}
-                  currency={expense.currency}
-                  mode="signed"
-                  weight="semibold"
-                  numberOfLines={1}
-                />
+                <Text weight="semibold" tabular>
+                  {compactSignedMoney(payer.paid ?? 0, expense.currency)}
+                </Text>
               }
             />
           ))
@@ -176,13 +211,9 @@ export const ExpenseDetails: React.FC<{ expense: Expense; userId: number }> = ({
             user={expense.paidByUser}
             isYou={userId === expense.paidBy}
             right={
-              <Money
-                amount={expense.amount}
-                currency={expense.currency}
-                mode="signed"
-                weight="semibold"
-                numberOfLines={1}
-              />
+              <Text weight="semibold" tabular>
+                {total}
+              </Text>
             }
           />
         )}
@@ -190,6 +221,9 @@ export const ExpenseDetails: React.FC<{ expense: Expense; userId: number }> = ({
 
       {lines.length ? (
         <Section
+          prominent
+          dividerInset={64}
+          style={yourDebts.length ? styles.withSummary : undefined}
           header={
             isSettlement
               ? t('expense.detail.received_by')
@@ -203,6 +237,34 @@ export const ExpenseDetails: React.FC<{ expense: Expense; userId: number }> = ({
       ) : null}
 
       {yourDebts.length ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded(!expanded)}
+          style={styles.summary}
+        >
+          <Text variant="footnote" tabular style={styles.summaryText}>
+            <Text variant="footnote" weight="semibold" color={balanceColor(net ?? 0)} tabular>
+              {net
+                ? t(0 < net ? 'activity.you_lent' : 'activity.you_owe', {
+                    amount: compactMoney(net, expense.currency),
+                  })
+                : t('tabs.balances')}
+            </Text>
+            {' · '}
+            {yourDebts
+              .map((flow) => {
+                const person = people.get(userId === flow.to ? flow.from : flow.to);
+                return person
+                  ? person.name?.trim().split(/\s+/)[0] || nameOf(person)
+                  : t('groups.left_member');
+              })
+              .join(', ')}
+          </Text>
+          <Icon name={icons.chevronRight} size={12} color={colors.secondaryLabel} />
+        </Pressable>
+      ) : null}
+      {expanded && yourDebts.length ? (
         <Section header={t('tabs.balances')}>
           {yourDebts.map((flow) => {
             const owesYou = userId === flow.to;
@@ -215,6 +277,7 @@ export const ExpenseDetails: React.FC<{ expense: Expense; userId: number }> = ({
                 key={`${flow.from}-${flow.to}`}
                 left={
                   <Avatar
+                    id={other.id}
                     name={other.name}
                     email={other.email}
                     image={other.image}
@@ -233,29 +296,12 @@ export const ExpenseDetails: React.FC<{ expense: Expense; userId: number }> = ({
                     tabular
                     numberOfLines={1}
                   >
-                    {formatMoney(flow.amount, expense.currency)}
+                    {compactMoney(flow.amount, expense.currency)}
                   </Text>
                 }
               />
             );
           })}
-        </Section>
-      ) : null}
-
-      {expense.group ? (
-        <Section>
-          <ListRow
-            left={<Icon name={icons.groups} size={20} color={colors.tint} />}
-            title={t('expense.detail.group')}
-            detail={expense.group.name}
-            accessory="chevron"
-            onPress={() =>
-              router.push({
-                pathname: '/groups/[groupId]',
-                params: { groupId: String(expense.groupId) },
-              })
-            }
-          />
         </Section>
       ) : null}
 
@@ -295,22 +341,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing[1],
     paddingHorizontal: spacing[4],
-    paddingTop: spacing[4],
-    paddingBottom: spacing[6],
+    paddingTop: spacing[8],
+    paddingBottom: spacing[8],
   },
-  tile: {
-    width: HERO_TILE_SIZE,
-    height: HERO_TILE_SIZE,
+  total: { fontSize: 46, lineHeight: 56, letterSpacing: -1.4 },
+  summary: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing[2],
-    borderRadius: radii.lg,
-    borderCurve: 'continuous',
-    backgroundColor: colors.secondaryGroupedBackground,
+    marginHorizontal: spacing[8],
+    minHeight: 44,
+    marginBottom: spacing[3],
+    gap: spacing[2],
   },
-  settlementTile: {
-    borderRadius: HERO_TILE_SIZE / 2,
-  },
+  summaryText: { flexShrink: 1 },
+  withSummary: { marginBottom: 0 },
   notice: {
     alignItems: 'center',
     gap: spacing[1],

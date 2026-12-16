@@ -1,3 +1,4 @@
+import { emptyCopy } from '@/i18n/empty';
 import { type Href, Link, router } from 'expo-router';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,7 @@ import { type ShareTone, getNetShareLabel } from '~/utils/expenseLabels';
 import { type PayerRow } from '~/utils/payerText';
 
 import { Icon, ListRow, Text, icons } from '@/components/ui';
-import { formatMoney, formatSignedMoney } from '@/lib/money';
+import { compactMoney, compactSignedMoney, formatMoney, formatSignedMoney } from '@/lib/money';
 import { type ColorName, colors, radii, spacing } from '@/theme/tokens';
 
 import { CategoryIcon } from './categoryIcons';
@@ -30,11 +31,12 @@ export interface ExpenseListItemExpense {
 }
 
 export interface ExpenseListItemProps {
+  groupedByDay?: boolean;
   expense: ExpenseListItemExpense;
   currentUserId: number;
   /** Who paid. Only `id` is needed when it's the current user. */
   paidBy: Person;
-  /** The other side of a settlement, shown as "Alice paid Bob". Leave out in a friend's list. */
+  /** The other side of a settlement, shown as "Alice paid Bob" or "Alice paid you". */
   receiver?: Person | null;
   /** Who paid what, when several people paid: "Alice and Bob paid …" instead of `paidBy`. */
   payers?: PayerRow[] | null;
@@ -84,6 +86,7 @@ export const openExpense = (expense: Pick<ExpenseListItemExpense, 'id' | 'groupI
  */
 export const ExpenseListItem: React.FC<ExpenseListItemProps> = ({
   expense,
+  groupedByDay,
   currentUserId,
   paidBy,
   receiver,
@@ -96,13 +99,18 @@ export const ExpenseListItem: React.FC<ExpenseListItemProps> = ({
   const { t } = useTranslation();
   const isSettlement = 'SETTLEMENT' === expense.splitType;
   const youPaid = paidBy.id === currentUserId;
-  const amount = formatSignedMoney(expense.amount, expense.currency);
+  const amount = groupedByDay
+    ? compactSignedMoney(expense.amount, expense.currency)
+    : formatSignedMoney(expense.amount, expense.currency);
 
   const share = getNetShareLabel(net);
   const shareLabel = {
     lent: t('balances.expense.you_lent'),
     owe: t('balances.expense.you_owe'),
-    none: undefined === net ? t('balances.expense.not_involved') : t('balances.expense.no_balance'),
+    none:
+      undefined === net
+        ? emptyCopy(t, 'expense-observer').title
+        : emptyCopy(t, 'expense-even').title,
   }[share.tone];
 
   const payment = (() => {
@@ -138,7 +146,13 @@ export const ExpenseListItem: React.FC<ExpenseListItemProps> = ({
     <ListRow
       onPress={onPress ?? (() => openExpense(expense))}
       left={
-        <View style={[styles.tile, isSettlement ? styles.settlementTile : null]}>
+        <View
+          style={[
+            styles.tile,
+            isSettlement ? styles.settlementTile : null,
+            groupedByDay && styles.plain,
+          ]}
+        >
           {isSettlement ? (
             <Icon name={icons.settle} size={17} color={colors.positive} weight="semibold" />
           ) : (
@@ -148,7 +162,11 @@ export const ExpenseListItem: React.FC<ExpenseListItemProps> = ({
       }
       title={
         isSettlement ? (
-          <Text variant="subheadline" color="secondaryLabel" numberOfLines={2}>
+          <Text
+            variant="subheadline"
+            color={receiver?.id === currentUserId ? 'positive' : 'secondaryLabel'}
+            numberOfLines={2}
+          >
             {description}
           </Text>
         ) : (
@@ -168,7 +186,11 @@ export const ExpenseListItem: React.FC<ExpenseListItemProps> = ({
         )
       }
       subtitle={
-        isSettlement ? (
+        groupedByDay && !isSettlement ? (
+          <Text variant="footnote" numberOfLines={1}>
+            {payment}
+          </Text>
+        ) : isSettlement ? (
           <Text variant="subheadline" color="secondaryLabel" numberOfLines={1}>
             {date}
           </Text>
@@ -201,12 +223,16 @@ export const ExpenseListItem: React.FC<ExpenseListItemProps> = ({
               align="right"
               tabular
               numberOfLines={1}
+              adjustsFontSizeToFit
             >
-              {formatMoney(share.amount, expense.currency)}
+              {groupedByDay
+                ? compactMoney(share.amount, expense.currency)
+                : formatMoney(share.amount, expense.currency)}
             </Text>
           </View>
         )
       }
+      accessory={groupedByDay ? 'chevron' : undefined}
     />
   );
 
@@ -240,6 +266,7 @@ export const ExpenseListItem: React.FC<ExpenseListItemProps> = ({
 };
 
 const styles = StyleSheet.create({
+  plain: { backgroundColor: 'transparent', width: 28, height: 40 },
   tile: {
     width: EXPENSE_ICON_SIZE,
     height: EXPENSE_ICON_SIZE,

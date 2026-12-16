@@ -1,19 +1,21 @@
+import { EmptyState } from '@/components/ui/EmptyState';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { groupArt, paperScrimStops, type PaperGroup } from '~/utils/paperArt';
 import { getPersonName } from '@/components/expense';
-import { Avatar, ListRow, Section, Text } from '@/components/ui';
-import { formatMoney } from '@/lib/money';
-import { spacing } from '@/theme/tokens';
+import { Avatar, Icon, ListRow, Section, Text, icons } from '@/components/ui';
+import { FaceStack } from '@/components/ui/FaceStack';
+import { compactMoney } from '@/lib/money';
+import { balanceColor, colors, layout, radii, spacing } from '@/theme/tokens';
+import { PaperCover } from './PaperCover';
 
 type Member = { id: number; name: string | null; email: string | null; image: string | null };
 type Balance = { userId: number; firendId: number; currency: string; amount: number };
 
 const MEMBER_AVATAR = 32;
-
-const joinAmounts = (entries: [string, number][]) =>
-  entries.map(([currency, amount]) => formatMoney(amount, currency)).join(' + ');
 
 /** The current user's non-zero balances in the group, largest first. */
 const getMyBalances = (groupBalances: Balance[], userId: number) =>
@@ -21,53 +23,96 @@ const getMyBalances = (groupBalances: Balance[], userId: number) =>
     .filter((balance) => balance.userId === userId && 0 !== balance.amount)
     .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
 
-/**
- * The group's avatar, name and what you lent and owe in it per currency, like the top of a
- * Contacts card (and the web's `GroupMyBalance`).
- */
 export const GroupSummary: React.FC<{
-  name: string;
+  group: PaperGroup;
   userId: number;
   groupBalances: Balance[];
-}> = ({ name, userId, groupBalances }) => {
+  members: Member[];
+  showClear: boolean;
+  onInfo: () => void;
+}> = ({ group, userId, groupBalances, members, showClear, onInfo }) => {
   const { t } = useTranslation();
+  const { name } = group;
   const totals = Object.entries(
     getMyBalances(groupBalances, userId).reduce<Record<string, number>>((acc, balance) => {
       acc[balance.currency] = (acc[balance.currency] ?? 0) + balance.amount;
       return acc;
     }, {}),
   );
-  const youLent = totals.filter(([, amount]) => 0 < amount);
-  const youOwe = totals.filter(([, amount]) => 0 > amount);
 
   return (
-    <View style={styles.summary}>
-      <Avatar group name={name} size={88} />
-      <Text variant="title1" align="center" numberOfLines={2} accessibilityRole="header">
-        {name}
-      </Text>
-      {youOwe.length ? (
-        <Text variant="callout" color="negative" align="center">
-          {t('groups.balance_you_owe')}{' '}
-          <Text variant="callout" weight="semibold" color="negative" tabular>
-            {joinAmounts(youOwe)}
+    <>
+      <Pressable
+        style={styles.cover}
+        accessibilityRole="button"
+        accessibilityLabel={`${name}, ${t('groups.info')}`}
+        onPress={onInfo}
+      >
+        <PaperCover artKey={groupArt(group)} />
+        <View style={styles.scrim} pointerEvents="none">
+          <Svg width="100%" height="100%" accessible={false}>
+            <Defs>
+              <LinearGradient id="caption" x1="0%" y1="0%" x2="0%" y2="100%">
+                {paperScrimStops.map(({ offset, opacity }) => (
+                  <Stop
+                    key={offset}
+                    offset={offset}
+                    stopColor={colors.black}
+                    stopOpacity={opacity}
+                  />
+                ))}
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#caption)" />
+          </Svg>
+        </View>
+        <View style={styles.caption}>
+          <Text
+            variant="title1"
+            weight="bold"
+            color="white"
+            style={styles.title}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {name}
           </Text>
-        </Text>
+          <View style={styles.faces}>
+            <FaceStack people={members} size={28} onImage />
+            <Icon name={icons.chevronRight} size={16} color={colors.white} />
+          </View>
+        </View>
+      </Pressable>
+      {totals.length ? (
+        <View style={styles.summary}>
+          <View style={styles.name}>
+            {totals.map(([currency, amount]) => (
+              <View key={currency}>
+                <Text variant="subheadline" color="secondaryLabel">
+                  {0 === amount
+                    ? t('groups.net_balance')
+                    : 0 < amount
+                      ? t('balances.you_are_owed')
+                      : t('balances.you_owe')}
+                </Text>
+                <Text
+                  variant="title1"
+                  color={balanceColor(amount)}
+                  weight="semibold"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  tabular
+                >
+                  {compactMoney(amount, currency)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : showClear ? (
+        <EmptyState compact id="group-clear" />
       ) : null}
-      {youLent.length ? (
-        <Text variant="callout" color="positive" align="center">
-          {t('groups.balance_you_lent')}{' '}
-          <Text variant="callout" weight="semibold" color="positive" tabular>
-            {joinAmounts(youLent)}
-          </Text>
-        </Text>
-      ) : null}
-      {!totals.length ? (
-        <Text variant="callout" color="secondaryLabel" align="center">
-          {t('groups.balance_settled')}
-        </Text>
-      ) : null}
-    </View>
+    </>
   );
 };
 
@@ -82,11 +127,11 @@ export const GroupBalances: React.FC<{
   const myBalances = getMyBalances(groupBalances, userId);
 
   if (!myBalances.length) {
-    return null;
+    return <EmptyState id="group-clear" />;
   }
 
   return (
-    <Section header={t('groups.balances')}>
+    <Section prominent dividerInset={60} header={t('groups.balances')}>
       {myBalances.map((balance) => {
         const member = membersById.get(balance.firendId);
         const name = member ? getPersonName(member) : t('groups.left_member');
@@ -97,6 +142,7 @@ export const GroupBalances: React.FC<{
             key={`${balance.firendId}-${balance.currency}`}
             left={
               <Avatar
+                id={balance.firendId}
                 name={member?.name}
                 email={member?.email}
                 image={member?.image}
@@ -107,8 +153,13 @@ export const GroupBalances: React.FC<{
               isOwed ? t('groups.member_owes_you', { name }) : t('groups.you_owe_member', { name })
             }
             right={
-              <Text color={isOwed ? 'positive' : 'negative'} tabular numberOfLines={1}>
-                {formatMoney(balance.amount, balance.currency)}
+              <Text
+                color={balanceColor(balance.amount)}
+                weight="semibold"
+                tabular
+                numberOfLines={1}
+              >
+                {compactMoney(balance.amount, balance.currency)}
               </Text>
             }
           />
@@ -119,9 +170,48 @@ export const GroupBalances: React.FC<{
 };
 
 const styles = StyleSheet.create({
-  summary: {
+  cover: {
+    minHeight: 300,
+    justifyContent: 'flex-end',
+    backgroundColor: colors.cover,
+    overflow: 'hidden',
+  },
+  scrim: {
+    position: 'absolute',
+    zIndex: 1,
+    bottom: 0,
+    width: '100%',
+    height: '45%',
+  },
+  caption: {
+    zIndex: 2,
+    flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: layout.sectionMargin,
+    paddingBottom: spacing[4],
+    gap: spacing[3],
+  },
+  title: {
+    flex: 1,
+    minWidth: 0,
+    textShadowColor: colors.overlay,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: spacing[1],
+  },
+  faces: {
+    flexDirection: 'row',
     gap: spacing[1],
-    paddingHorizontal: spacing[4],
+    alignItems: 'center',
+  },
+  name: { flex: 1, gap: spacing[2] },
+
+  summary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+    marginHorizontal: layout.sectionMargin,
+    padding: spacing[4],
+    backgroundColor: colors.secondaryGroupedBackground,
+    borderRadius: radii.section,
   },
 });

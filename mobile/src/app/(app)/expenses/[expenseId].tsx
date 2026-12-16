@@ -1,7 +1,7 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsPreview, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { Platform, RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
 import { ExpenseDetails } from '@/components/expense-detail/ExpenseDetails';
 import { canDeleteExpense, canEditExpense } from '@/components/expense-detail/expenseDetail';
@@ -26,6 +26,7 @@ import { colors } from '@/theme/tokens';
  */
 const ExpenseDetail = () => {
   const { t } = useTranslation();
+  const isPreview = useIsPreview();
   const { expenseId } = useLocalSearchParams<{ expenseId: string; groupId?: string }>();
   const utils = api.useUtils();
   const meQuery = api.user.me.useQuery();
@@ -68,8 +69,9 @@ const ExpenseDetail = () => {
     ...(canEdit
       ? [
           {
-            label: t('expense.detail.edit'),
-            icon: icons.edit,
+            label:
+              'ios' === Platform.OS ? t('expense.detail.edit_short') : t('expense.detail.edit'),
+            icon: 'ios' === Platform.OS ? undefined : icons.edit,
             onPress: () => router.push({ pathname: '/add', params: { expenseId } }),
           },
         ]
@@ -102,17 +104,11 @@ const ExpenseDetail = () => {
 
     if (expenseQuery.isError) {
       return isNotFound ? (
-        <EmptyState
-          icon={icons.receipt}
-          title={t('expense.detail.not_found')}
-          description={t('expense.detail.not_found_description')}
-        />
+        <EmptyState id="expense-missing" />
       ) : (
         <EmptyState
-          icon={icons.error}
-          title={t('expense.detail.load_failed')}
-          description={expenseQuery.error.message}
-          actionLabel={t('common.retry')}
+          id="expense-error"
+          error={expenseQuery.error}
           onAction={() => void expenseQuery.refetch()}
         />
       );
@@ -137,7 +133,7 @@ const ExpenseDetail = () => {
       >
         {content}
       </ScrollView>
-      {actions.length ? <HeaderActions actions={actions} /> : null}
+      {!isPreview && actions.length ? <HeaderActions actions={actions} /> : null}
     </>
   );
 };

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { AddExpenseAction } from '@/components/expense';
 import { GroupBalanceRow } from '@/components/group/GroupBalanceRow';
@@ -10,7 +10,9 @@ import {
   EmptyState,
   FullScreenSpinner,
   ListRow,
+  SectionCell,
   SectionHeader,
+  Text,
   icons,
 } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -38,12 +40,20 @@ const Groups = () => {
   // Hidden from the list, but one tap away at its end
   const archived = archivedGroups.length ? (
     <View style={styles.archived}>
-      <SectionHeader title={t('groups.archived_groups')} />
-      {archivedGroups.map((group) => (
-        <React.Fragment key={group.id}>
+      <SectionHeader large title={t('groups.archived_groups')} />
+      {archivedGroups.map((group, index) => (
+        <SectionCell
+          list
+          key={group.id}
+          first={0 === index}
+          last={index === archivedGroups.length - 1}
+          dividerInset={68}
+        >
           <View style={styles.archivedRow}>
             <ListRow
-              left={<Avatar group name={group.name} size={layout.rowAvatar} />}
+              left={
+                <Avatar group id={group.id} artKey={group.artKey} name={group.name} size={44} />
+              }
               title={group.name}
               showChevron
               onPress={() =>
@@ -54,23 +64,21 @@ const Groups = () => {
               }
             />
           </View>
-        </React.Fragment>
+        </SectionCell>
       ))}
     </View>
   ) : null;
 
   const empty = (() => {
-    if (groupsQuery.isLoading) {
+    if (groupsQuery.isLoading || (groupsQuery.isSuccess && archivedQuery.isLoading)) {
       return <FullScreenSpinner />;
     }
 
     if (groupsQuery.isError && !groupsQuery.data) {
       return (
         <EmptyState
-          icon={icons.error}
-          title={t('groups.load_error')}
-          description={groupsQuery.error.message}
-          actionLabel={t('common.retry')}
+          id="groups-error"
+          error={groupsQuery.error}
           onAction={() => void groupsQuery.refetch()}
         />
       );
@@ -78,10 +86,8 @@ const Groups = () => {
 
     return (
       <EmptyState
-        icon={icons.groups}
-        title={t('screens.groups_empty')}
-        description={t('groups.empty_description')}
-        actionLabel={t('groups.create_group')}
+        id={archivedGroups.length ? 'groups-archived' : 'groups-new'}
+        compact={!!archivedGroups.length}
         onAction={openCreateGroup}
       />
     );
@@ -96,7 +102,23 @@ const Groups = () => {
         // Scrolls under the transparent header and collapses the large title.
         contentInsetAdjustmentBehavior="automatic"
         style={styles.screen}
-        renderItem={({ item }) => <GroupBalanceRow group={item} />}
+        ListHeaderComponent={
+          'android' === Platform.OS ? (
+            <Text variant="largeTitle" style={styles.title}>
+              {t('tabs.groups')}
+            </Text>
+          ) : undefined
+        }
+        renderItem={({ item, index }) => (
+          <SectionCell
+            list
+            first={0 === index}
+            last={index === groups.length - 1}
+            dividerInset={68}
+          >
+            <GroupBalanceRow group={item} />
+          </SectionCell>
+        )}
         ListEmptyComponent={empty}
         ListFooterComponent={archived ?? undefined}
         contentContainerStyle={
@@ -123,8 +145,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   list: {
-    paddingBottom: spacing[12],
+    paddingTop: spacing[2],
+    paddingBottom: 96,
   },
+  title: { marginHorizontal: layout.sectionMargin, marginBottom: spacing[3] },
   emptyList: {
     flexGrow: 1,
   },

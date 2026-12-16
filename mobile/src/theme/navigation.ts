@@ -57,6 +57,7 @@ export const stackScreenOptions: NativeStackNavigationOptions = {
 
 /** A tab's root screen: a large title that collapses into the bar as the content scrolls. */
 export const tabRootOptions: NativeStackNavigationOptions = {
+  headerShadowVisible: false,
   headerLargeTitleEnabled: true,
   headerLargeTitleShadowVisible: false,
 };

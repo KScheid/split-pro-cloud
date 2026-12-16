@@ -5,6 +5,7 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import { getPersonName, useCurrentUser } from '@/components/expense';
 import { DefaultSplitSection } from '@/components/group/DefaultSplitSummary';
+import { GroupAppearance } from '@/components/group/GroupAppearance';
 import { GroupRecurringRules } from '@/components/group/GroupRecurringRules';
 import { useGroupDetails, useGroupIdParam } from '@/components/group/useGroupDetails';
 import { useGroupExit } from '@/components/group/useGroupExit';
@@ -48,10 +49,8 @@ const GroupInfo = () => {
     return (
       <Screen edges={[]} background="grouped">
         <EmptyState
-          icon={notFound ? icons.groups : icons.error}
-          title={notFound ? t('groups.not_found') : t('groups.group_load_error')}
-          description={notFound ? t('groups.not_found_description') : query.error?.message}
-          actionLabel={notFound ? undefined : t('common.retry')}
+          id={notFound ? 'group-missing' : 'group-error'}
+          error={query.error}
           onAction={notFound ? undefined : () => void query.refetch()}
         />
       </Screen>
@@ -77,10 +76,11 @@ const GroupInfo = () => {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       <View style={styles.title}>
-        <Avatar group name={group.name} size={72} />
+        <Avatar group id={group.id} name={group.name} artKey={group.artKey} size={72} />
         <Text variant="title2" align="center" numberOfLines={2} accessibilityRole="header">
           {group.name}
         </Text>
+        {exit.isArchived ? null : <GroupAppearance group={group} />}
       </View>
 
       <Section header={t('groups.members')}>
@@ -89,6 +89,7 @@ const GroupInfo = () => {
             key={member.id}
             left={
               <Avatar
+                id={member.id}
                 name={member.name}
                 email={member.email}
                 image={member.image}
@@ -120,7 +121,7 @@ const GroupInfo = () => {
       {/* An archived group is read-only */}
       {exit.isArchived ? null : <DefaultSplitSection group={group} />}
 
-      <GroupRecurringRules groupId={groupId} />
+      <GroupRecurringRules groupId={groupId} archived={exit.isArchived} />
 
       <Section header={t('groups.details')}>
         <ListRow

@@ -1,6 +1,8 @@
+import { EmptyState } from '~/components/EmptyState';
+import { emptyCopy } from '~/utils/emptyStates';
 import Head from 'next/head';
 import MainLayout from '~/components/Layout/MainLayout';
-import Avatar from 'boring-avatars';
+import { GroupAppearance, GroupCover } from '~/components/group/GroupPicture';
 import clsx from 'clsx';
 import { Button } from '~/components/ui/button';
 import { SplitType } from '@prisma/client';
@@ -21,7 +23,6 @@ import { SpendingDrawer } from '~/components/Expense/Spending';
 import { UserAvatar } from '~/components/ui/avatar';
 import NoMembers from '~/components/group/NoMembers';
 import AddMembers from '~/components/group/AddMembers';
-import Image from 'next/image';
 import { translatePayersPaid } from '~/utils/payerText';
 import { toSignedUIString, toUIString } from '~/utils/numbers';
 import { SHARE_TONE_CLASS, getNetForUser, getNetShareLabel } from '~/utils/expenseLabels';
@@ -52,11 +53,7 @@ import { GroupRecurringRules } from '~/components/Expense/RecurringRule';
 import { RepeatIcon } from '~/components/Expense/RepeatIcon';
 import { useTranslation } from 'react-i18next';
 import { formatMonthDayYear } from '~/utils/i18nMessages';
-import {
-  ExpenseSearch,
-  NoMatchingExpenses,
-  useExpenseSearch,
-} from '~/components/Expense/ExpenseSearch';
+import { ExpenseSearch, useExpenseSearch } from '~/components/Expense/ExpenseSearch';
 
 const BalancePage: NextPageWithUser<{
   enableSendingInvites: boolean;
@@ -82,6 +79,7 @@ const BalancePage: NextPageWithUser<{
   const expenseSearch = useExpenseSearch(expensesQuery.data, getExpensePeople);
 
   const [isInviteCopied, setIsInviteCopied] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [showArchiveTrigger, setShowArchiveTrigger] = useState(false);
   const [showLeaveTrigger, setShowLeaveTrigger] = useState(false);
 
@@ -182,21 +180,27 @@ const BalancePage: NextPageWithUser<{
             >
               <ChevronLeft className="h-6 w-6" />
             </Button>
-            <p className="text-lg">{groupDetailQuery.data?.name}</p>
+            <p className="text-lg">{t('nav.groups')}</p>
           </div>
         }
         actions={
           <div className="flex gap-2">
             <SpendingDrawer
+              archived={isArchived}
               groupId={groupId}
               firstExpenseAt={expensesQuery.data?.at(-1)?.createdAt}
             />
             <AppDrawer
               title={t('group.info')}
+              open={infoOpen}
+              onOpenChange={setInfoOpen}
               trigger={<Info className="h-6 w-6" />}
               className="h-[85vh]"
             >
-              <div className="">
+              {groupDetailQuery.data && !isArchived && (
+                <GroupAppearance group={groupDetailQuery.data} />
+              )}
+              <div>
                 <p className="font-semibold">{t('group.members')}</p>
                 <RowList className="mt-2 gap-2">
                   {groupDetailQuery.data?.groupUsers.map((groupUser) => (
@@ -213,7 +217,7 @@ const BalancePage: NextPageWithUser<{
               {groupDetailQuery.data && !isArchived ? (
                 <GroupDefaultSplit group={groupDetailQuery.data} />
               ) : null}
-              <GroupRecurringRules groupId={groupId} />
+              <GroupRecurringRules groupId={groupId} archived={isArchived} />
               {groupDetailQuery?.data?.createdAt && (
                 <div className="mt-8">
                   <p className="font-semibold ">{t('group.created')}</p>
@@ -323,46 +327,62 @@ const BalancePage: NextPageWithUser<{
             </AppDrawer>
           </div>
         }
-        header={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              onClick={async () => {
-                await router.replace(`/groups`);
-              }}
-              className="mr-2 p-0"
-            >
-              <ChevronLeft className="h-6 w-6" />
-            </Button>
-            <Avatar
-              size={30}
-              name={groupDetailQuery.data?.name}
-              variant="bauhaus"
-              colors={['#80C7B7', '#D9C27E', '#F4B088', '#FFA5AA', '#9D9DD3']}
-            />
-            <p className="text-lg">{groupDetailQuery.data?.name}</p>
-          </div>
-        }
       >
-        {groupDetailQuery.isLoading ? null : isArchived ? (
-          <div className="mb-4 flex flex-col items-center gap-3 px-4 pb-4 text-center">
-            <p className="text-sm text-muted-foreground">{t('group.archived_notice')}</p>
-            <Button
-              size="sm"
-              variant="secondary"
-              className="gap-1 text-sm"
-              onClick={onGroupUnarchive}
+        {groupDetailQuery.data && (
+          <GroupCover
+            key={groupId}
+            group={groupDetailQuery.data}
+            onInfo={() => setInfoOpen(true)}
+          />
+        )}
+        {!groupDetailQuery.data &&
+        (groupDetailQuery.isPaused || groupDetailQuery.isError || groupDetailQuery.isSuccess) ? (
+          groupDetailQuery.isSuccess || groupDetailQuery.error?.data?.code === 'NOT_FOUND' ? (
+            <EmptyState id="group-missing" onAction={() => void router.push('/groups')} />
+          ) : (
+            <EmptyState
+              id={groupDetailQuery.isPaused ? 'offline' : 'group-error'}
+              onAction={() => void groupDetailQuery.refetch()}
+            />
+          )
+        ) : groupDetailQuery.isLoading ? null : isArchived ? (
+          expensesQuery.data?.length === 0 ? (
+            <EmptyState
+              id="group-archived-empty"
+              onAction={onGroupUnarchive}
               disabled={unarchiveGroupMutation.isLoading}
-              loading={unarchiveGroupMutation.isLoading}
-            >
-              <ArchiveRestore className="h-4 w-4 text-muted-foreground" /> {t('group.unarchive')}
-            </Button>
-          </div>
-        ) : groupDetailQuery.data?.groupUsers.length === 1 && !expensesQuery.data?.length ? (
+            />
+          ) : (
+            <div className="mb-4 flex flex-col items-center gap-3 px-4 pb-4 text-center">
+              <p className="text-sm text-muted-foreground">
+                {emptyCopy(t, 'group-archived').title}
+                <br />
+                {emptyCopy(t, 'group-archived').line}
+              </p>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="gap-1 text-sm"
+                onClick={onGroupUnarchive}
+                disabled={unarchiveGroupMutation.isLoading}
+                loading={unarchiveGroupMutation.isLoading}
+              >
+                <ArchiveRestore className="h-4 w-4 text-muted-foreground" /> {t('group.unarchive')}
+              </Button>
+            </div>
+          )
+        ) : groupDetailQuery.data?.groupUsers.length === 1 && expensesQuery.data?.length === 0 ? (
           <NoMembers group={groupDetailQuery.data} enableSendingInvites={enableSendingInvites} />
         ) : (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <div className="mb-4 px-4">
+              {!!expensesQuery.data?.length &&
+              !expenseSearch.isFiltering &&
+              groupDetailQuery.data?.groupBalances.every(
+                (b) => b.userId !== user.id || !b.amount,
+              ) ? (
+                <EmptyState compact id="group-clear" />
+              ) : null}
               <GroupMyBalance
                 userId={user.id}
                 groupBalances={groupDetailQuery.data?.groupBalances ?? []}
@@ -371,11 +391,13 @@ const BalancePage: NextPageWithUser<{
             </div>
             {/* Wraps, so longer languages never cut a button off */}
             <div className="mb-4 flex flex-wrap justify-center gap-2 px-2 pb-4">
-              <Link href={`/add?groupId=${groupId}`}>
-                <Button size="sm" className="gap-1 text-sm lg:w-[180px]">
-                  {t('nav.add_expense')}
-                </Button>
-              </Link>
+              {expensesQuery.data?.length !== 0 && (
+                <Link href={`/add?groupId=${groupId}`}>
+                  <Button size="sm" className="gap-1 text-sm lg:w-[180px]">
+                    {t('nav.add_expense')}
+                  </Button>
+                </Link>
+              )}
               {groupDetailQuery.data ? (
                 <GroupSettleUp
                   groupId={groupId}
@@ -422,7 +444,7 @@ const BalancePage: NextPageWithUser<{
           />
         ) : null}
         {expenseSearch.isFiltering && !expenseSearch.filtered?.length ? (
-          <NoMatchingExpenses onClear={expenseSearch.clear} />
+          <EmptyState id="group-search" onAction={expenseSearch.clear} />
         ) : null}
         {expenseSearch.filtered?.map((e, index, expenses) => {
           const youPaid = e.paidBy === user.id;
@@ -501,18 +523,18 @@ const BalancePage: NextPageWithUser<{
             </Fragment>
           );
         })}
-        {expensesQuery.data?.length === 0 &&
-        !groupDetailQuery.isLoading &&
-        groupDetailQuery.data?.groupUsers.length !== 1 ? (
-          <div className="mt-20 flex flex-col items-center justify-center ">
-            <Image
-              src="/add_expense.svg"
-              alt={t('group.empty_alt')}
-              width={200}
-              height={200}
-              className="mb-4"
-            />
-          </div>
+        {groupDetailQuery.data &&
+        !expensesQuery.data &&
+        (expensesQuery.isError || expensesQuery.isPaused) ? (
+          <EmptyState
+            id={expensesQuery.isPaused ? 'offline' : 'group-expenses-error'}
+            onAction={() => void expensesQuery.refetch()}
+          />
+        ) : !isArchived &&
+          expensesQuery.data?.length === 0 &&
+          groupDetailQuery.data &&
+          groupDetailQuery.data.groupUsers.length !== 1 ? (
+          <EmptyState id="group-new" onAction={() => void router.push(`/add?groupId=${groupId}`)} />
         ) : null}
       </MainLayout>
     </>
