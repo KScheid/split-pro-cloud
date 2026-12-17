@@ -99,6 +99,7 @@
     "too_long": "A visszajelzés legfeljebb 5000 karakter lehet"
   },
   "friend": {
+    "remove": "Barát eltávolítása",
     "in_group": "csoport: {group}",
     "you_lent": "Kölcsönadtál"
   },
@@ -212,6 +213,7 @@
     "no_payer": "Válaszd ki, ki fizetett, hogy menthesd a kiadást."
   },
   "balances": {
+    "you_are_owed": "Neked tartoznak",
     "you_get": "Jár neked",
     "you_get_short": "jár neked"
   },

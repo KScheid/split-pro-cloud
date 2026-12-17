@@ -1,6 +1,7 @@
 import { EmptyState } from '~/components/EmptyState';
 import { emptyCopy, emptyNotice } from '~/utils/emptyStates';
 import React from 'react';
+import { ArrowLeftRight } from 'lucide-react';
 import clsx from 'clsx';
 import { Button } from '../ui/button';
 import { AppDrawer, DrawerClose } from '../ui/drawer';
@@ -25,7 +26,7 @@ import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { translateMessage } from '~/utils/i18nMessages';
 
-const describeAmount = (t: TFunction, amount: number, currency: string) =>
+export const describeAmount = (t: TFunction, amount: number, currency: string) =>
   0 === amount
     ? t('settle.settled')
     : t(0 < amount ? 'settle.you_get_amount' : 'settle.you_owe_amount', {
@@ -35,7 +36,8 @@ const describeAmount = (t: TFunction, amount: number, currency: string) =>
 export const SettleUp: React.FC<{
   friend: User;
   currentUser: NextUser;
-}> = ({ friend, currentUser }) => {
+  triggerRef: React.Ref<HTMLButtonElement>;
+}> = ({ friend, currentUser, triggerRef }) => {
   const { t, i18n } = useTranslation();
   const breakdownQuery = api.user.getBalanceBreakdownWithFriend.useQuery({ friendId: friend.id });
   const currencies = getSettleableCurrencies(breakdownQuery.data ?? []);
@@ -160,11 +162,15 @@ export const SettleUp: React.FC<{
       <AppDrawer
         trigger={
           <Button
-            size="sm"
-            className="flex w-[150px] items-center gap-2 rounded-md border bg-primary px-3  text-sm font-normal text-primary-foreground focus:bg-primary/90 focus:ring-0 focus-visible:outline-none lg:w-[180px] "
+            ref={triggerRef}
+            size="icon"
+            variant="ghost"
+            className="h-11 w-11 rounded-full hover:bg-accent"
+            aria-label={t('settle.settle_up')}
+            title={t('settle.settle_up')}
             disabled={!currencies.length}
           >
-            {t('settle.settle_up')}
+            <ArrowLeftRight size={20} />
           </Button>
         }
         disableTrigger={!currencies.length}

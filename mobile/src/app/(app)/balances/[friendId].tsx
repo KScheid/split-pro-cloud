@@ -1,7 +1,20 @@
+import { MenuView } from '@expo/ui/community/menu';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RefreshControl, SectionList, StyleSheet, View } from 'react-native';
+import {
+  I18nManager,
+  Platform,
+  Pressable,
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { isNewMonth } from '~/utils/dates';
 import { getNetWithFriend, hasShareWithFriend } from '~/utils/expenseLabels';
@@ -9,27 +22,57 @@ import { getSettleableCurrencies } from '~/utils/settleUp';
 
 import { ExpenseListItem, MonthHeader, useCurrentUser } from '@/components/expense';
 import { buildFriendExpensesCsv, shareCsv } from '@/components/friend/exportCsv';
-import { BalanceBreakdown, FriendSummary } from '@/components/friend/FriendSummary';
+import { FriendSummary } from '@/components/friend/FriendSummary';
 import {
+  Avatar,
   EmptyState,
   FullScreenSpinner,
   HeaderActions,
-  QuickActions,
+  Icon,
   Screen,
   SectionCell,
+  Text,
   icons,
   toast,
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { confirmAction, showMessage } from '@/lib/dialogs';
 import { goBackOr } from '@/lib/navigation';
-import { colors, spacing } from '@/theme/tokens';
+import { androidHeaderPill, colors, spacing, useSchemeColor } from '@/theme/tokens';
+
+const BUTTON_SIZE = 'android' === Platform.OS ? 48 : 44;
+
+/** Expense tiles can visually bridge the two glass shapes. Center the fade on
+ * the gap (on iOS: 16pt inset + 44pt Back + half the 12pt gap), outside the list. */
+const BackGapFade = ({ headerHeight }: { headerHeight: number }) => {
+  const { top, left, right } = useSafeAreaInsets();
+  const background = useSchemeColor('groupedBackground');
+  const start = I18nManager.isRTL ? right : left;
+  const centerY = 'android' === Platform.OS ? (top + headerHeight) / 2 : top + BUTTON_SIZE / 2;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: centerY - BUTTON_SIZE, start }}>
+      <Svg width={3 * BUTTON_SIZE} height={2 * BUTTON_SIZE} accessible={false}>
+        <Defs>
+          <RadialGradient id="gap" cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="40%" stopColor={background} stopOpacity={0.98} />
+            <Stop offset="100%" stopColor={background} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#gap)" />
+      </Svg>
+    </View>
+  );
+};
 
 /** Port of the web's src/pages/balances/[friendId].tsx. */
 const FriendBalance = () => {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ friendId: string }>();
   const friendId = Number(params.friendId);
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
+  const topInset = 'android' === Platform.OS ? headerHeight : 0;
   const enabled = Number.isInteger(friendId) && 0 < friendId;
   const currentUser = useCurrentUser();
   const utils = api.useUtils();
@@ -150,38 +193,12 @@ const FriendBalance = () => {
     }
   }, [currentUser, expenses, friendId, friendName, t]);
 
-  const header = (
-    <>
-      <Stack.Screen options={{ title: friendName || t('screens.friend_balance') }} />
-      {friend ? (
-        <HeaderActions
-          actions={[
-            {
-              label: t('common.more'),
-              icon: icons.more,
-              loading: deleteFriendMutation.isLoading,
-              menu: [
-                {
-                  label: t('balances.friend.remove'),
-                  icon: icons.trash,
-                  destructive: true,
-                  onPress: confirmRemove,
-                },
-              ],
-            },
-          ]}
-        />
-      ) : null}
-    </>
-  );
-
   const isLoading =
     friendQuery.isLoading || expensesQuery.isLoading || balancesQuery.isLoading || !currentUser;
 
   if (!enabled || (!isLoading && !friendQuery.isError && !friend)) {
     return (
       <Screen edges={[]} background="grouped">
-        {header}
         <EmptyState id="friend-missing" />
       </Screen>
     );
@@ -190,7 +207,6 @@ const FriendBalance = () => {
   if (friendQuery.isError || expensesQuery.isError || balancesQuery.isError) {
     return (
       <Screen edges={[]} background="grouped">
-        {header}
         <EmptyState
           id="friend-error"
           error={friendQuery.error ?? expensesQuery.error ?? balancesQuery.error}
@@ -201,17 +217,104 @@ const FriendBalance = () => {
   }
 
   if (isLoading || !friend || !currentUser) {
-    return (
-      <>
-        {header}
-        <FullScreenSpinner grouped />
-      </>
-    );
+    return <FullScreenSpinner grouped />;
   }
+
+  const addExpense = () =>
+    router.push({ pathname: '/add', params: { friendId: String(friendId) } });
+  const settleUp = () => {
+    if (canSettle) router.push({ pathname: '/settle-up', params: { friendId: String(friendId) } });
+  };
+  // UIKit collapses the trailing buttons into an overflow menu if the glass groups get too close.
+  const reservedWidth = 'ios' === Platform.OS ? 236 : 208;
+  const contactWidth = Math.min(320, Math.max(64, width - reservedWidth));
+  const contact = () => (
+    <MenuView
+      title={friendName}
+      actions={[
+        {
+          id: 'settle',
+          title: t('balances.friend.settle_up'),
+          image: icons.settle.ios,
+          attributes: { disabled: !canSettle },
+        },
+        {
+          id: 'export',
+          title: t('balances.friend.export'),
+          image: icons.export.ios,
+          attributes: { disabled: exporting || !expenses.length },
+        },
+        {
+          id: 'remove',
+          title: t('balances.friend.remove'),
+          image: icons.trash.ios,
+          attributes: { destructive: true, disabled: deleteFriendMutation.isLoading },
+        },
+      ]}
+      onPressAction={({ nativeEvent }) => {
+        if ('settle' === nativeEvent.event) settleUp();
+        if ('export' === nativeEvent.event) void exportExpenses();
+        if ('remove' === nativeEvent.event) confirmRemove();
+      }}
+    >
+      <View
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={`${friendName}, ${t('common.more')}`}
+        style={[styles.contact, { maxWidth: contactWidth }]}
+      >
+        <Avatar
+          id={friend.id}
+          name={friend.name}
+          email={friend.email}
+          image={friend.image}
+          size={32}
+        />
+        <Text variant="headline" numberOfLines={1} style={styles.name}>
+          {friendName}
+        </Text>
+      </View>
+    </MenuView>
+  );
 
   return (
     <>
-      {header}
+      <Stack.Screen
+        options={{
+          headerTransparent: true,
+          headerShadowVisible: false,
+          headerLargeTitleEnabled: false,
+          ...('ios' === Platform.OS
+            ? { headerBackVisible: true, headerLeft: contact }
+            : {
+                headerBackVisible: false,
+                headerLeft: () => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('common.back')}
+                    onPress={() => goBackOr()}
+                    android_ripple={{ color: colors.highlight, borderless: true, radius: 24 }}
+                    style={styles.back}
+                  >
+                    <Icon name={icons.chevronLeft} size={24} color={colors.tint} />
+                  </Pressable>
+                ),
+                headerTitle: contact,
+              }),
+        }}
+      />
+      <HeaderActions
+        grouped
+        actions={[
+          {
+            label: t('balances.friend.settle_up'),
+            icon: icons.settle,
+            disabled: !canSettle,
+            onPress: settleUp,
+          },
+          { label: t('balances.friend.add_expense'), icon: icons.add, onPress: addExpense },
+        ]}
+      />
       <SectionList
         style={styles.list}
         sections={sections}
@@ -240,64 +343,52 @@ const FriendBalance = () => {
           </SectionCell>
         )}
         ListHeaderComponent={
-          <View style={styles.header}>
-            <FriendSummary friend={friend} balances={balances} />
-            {sections.length &&
-            breakdownQuery.data?.every(
-              (b) => !b.total && !b.nonGroup && b.groups.every((g) => !g.amount),
-            ) &&
-            !balances.some((b) => b.amount) ? (
-              <EmptyState id="friend-clear" compact values={{ name: friendName }} />
-            ) : null}
-            <View style={styles.actions}>
-              <QuickActions
-                actions={[
-                  {
-                    label: t('balances.friend.settle_up'),
-                    icon: icons.settle,
-                    disabled: !canSettle,
-                    onPress: () =>
-                      router.push({
-                        pathname: '/settle-up',
-                        params: { friendId: String(friendId) },
-                      }),
-                  },
-                  {
-                    label: t('balances.friend.add_expense'),
-                    icon: icons.add,
-                    onPress: () =>
-                      router.push({ pathname: '/add', params: { friendId: String(friendId) } }),
-                  },
-                  {
-                    label: t('balances.friend.export'),
-                    icon: icons.export,
-                    disabled: !expenses.length,
-                    loading: exporting,
-                    onPress: () => void exportExpenses(),
-                  },
-                ]}
-              />
-            </View>
-            {breakdownQuery.data ? <BalanceBreakdown breakdown={breakdownQuery.data} /> : null}
-          </View>
-        }
-        ListEmptyComponent={
-          <EmptyState
-            id="friend-new"
-            values={{ name: friendName }}
-            onAction={() =>
-              router.push({ pathname: '/add', params: { friendId: String(friendId) } })
+          <FriendSummary
+            balances={balances}
+            breakdown={breakdownQuery.data}
+            settled={
+              !!sections.length &&
+              !balances.some((b) => b.amount) &&
+              !!breakdownQuery.data?.every(
+                (b) => !b.total && !b.nonGroup && b.groups.every((g) => !g.amount),
+              )
             }
           />
         }
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        ListEmptyComponent={
+          <EmptyState id="friend-new" values={{ name: friendName }} onAction={addExpense} />
+        }
+        contentContainerStyle={[styles.content, { paddingTop: topInset }]}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            progressViewOffset={topInset}
+          />
+        }
       />
+      <BackGapFade headerHeight={headerHeight} />
+      {/* UIKit supplies its own scroll-edge effect. On Android, fade only under the status icons. */}
+      {'android' === Platform.OS && insets.top > 0 ? (
+        <View pointerEvents="none" style={styles.statusEdge}>
+          <Svg width="100%" height={insets.top + spacing[3]} accessible={false}>
+            <Defs>
+              <LinearGradient id="status" x1="0%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="0%" stopColor={colors.groupedBackground} stopOpacity={0.95} />
+                <Stop offset="60%" stopColor={colors.groupedBackground} stopOpacity={0.8} />
+                <Stop offset="100%" stopColor={colors.groupedBackground} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#status)" />
+          </Svg>
+        </View>
+      ) : null}
     </>
   );
 };
 
 const styles = StyleSheet.create({
+  statusEdge: { position: 'absolute', top: 0, left: 0, right: 0 },
   list: {
     flex: 1,
     backgroundColor: colors.groupedBackground,
@@ -305,14 +396,24 @@ const styles = StyleSheet.create({
   content: {
     paddingBottom: spacing[12],
   },
-  header: {
-    gap: spacing[5],
-    paddingTop: spacing[2],
-    paddingBottom: spacing[2],
+  back: {
+    ...androidHeaderPill,
+    width: BUTTON_SIZE,
+    height: BUTTON_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginHorizontal: spacing[2],
   },
-  actions: {
-    paddingHorizontal: spacing[4],
+  contact: {
+    ...('android' === Platform.OS && androidHeaderPill),
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: BUTTON_SIZE,
+    gap: spacing[2],
+    paddingStart: 'android' === Platform.OS ? spacing[2] : 6,
+    paddingEnd: spacing[4],
   },
+  name: { flexShrink: 1 },
 });
 
 export default FriendBalance;

@@ -99,6 +99,7 @@
     "too_long": "O feedback deve ter no máximo 5000 caracteres"
   },
   "friend": {
+    "remove": "Remover amigo",
     "in_group": "em {group}"
   },
   "group": {
@@ -209,6 +210,7 @@
     "no_payer": "Escolha quem pagou para salvar esta despesa."
   },
   "balances": {
+    "you_are_owed": "Você tem a receber",
     "you_get": "Você recebe",
     "you_get_short": "você recebe"
   },

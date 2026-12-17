@@ -99,6 +99,7 @@
     "too_long": "Zpětná vazba může mít nejvýše 5000 znaků"
   },
   "friend": {
+    "remove": "Odebrat přítele",
     "in_group": "ve skupině {group}",
     "you_lent": "Půjčili jste"
   },
@@ -212,6 +213,7 @@
     "no_payer": "Vyberte, kdo platil, abyste mohli výdaj uložit."
   },
   "balances": {
+    "you_are_owed": "Dluží vám",
     "you_get": "Dostanete",
     "you_get_short": "dostanete"
   },

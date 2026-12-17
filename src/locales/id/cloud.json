@@ -99,6 +99,7 @@
     "too_long": "Masukan maksimal 5000 karakter"
   },
   "friend": {
+    "remove": "Hapus teman",
     "in_group": "di {group}"
   },
   "group": {
@@ -209,6 +210,7 @@
     "no_payer": "Pilih siapa yang membayar untuk menyimpan pengeluaran ini."
   },
   "balances": {
+    "you_are_owed": "Anda menerima",
     "you_get": "Anda menerima",
     "you_get_short": "Anda menerima"
   },

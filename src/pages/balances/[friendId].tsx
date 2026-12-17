@@ -1,4 +1,6 @@
 import { EmptyState } from '~/components/EmptyState';
+import { compactMoney } from '~/utils/compactMoney';
+import { emptyCopy } from '~/utils/emptyStates';
 import { RowList } from '~/components/ui/row-list';
 import Head from 'next/head';
 import MainLayout from '~/components/Layout/MainLayout';
@@ -6,10 +8,12 @@ import { SplitType } from '@prisma/client';
 import { api } from '~/utils/api';
 import { UserAvatar } from '~/components/ui/avatar';
 import Link from 'next/link';
-import { ChevronLeftIcon, PlusIcon, Trash, Trash2 } from 'lucide-react';
-import { Fragment, useCallback, useMemo } from 'react';
+import { ArrowLeftRight, ChevronDown, ChevronLeftIcon, PlusIcon } from 'lucide-react';
+import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
 import { Button } from '~/components/ui/button';
-import { SettleUp } from '~/components/Friend/Settleup';
+import { getSettleableCurrencies } from '~/utils/settleUp';
+import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover';
+import { describeAmount, SettleUp } from '~/components/Friend/Settleup';
 import { translatePayersPaid } from '~/utils/payerText';
 import { toSignedUIString, toUIString } from '~/utils/numbers';
 import {
@@ -30,12 +34,17 @@ import { ExpenseSearch, useExpenseSearch } from '~/components/Expense/ExpenseSea
 import { isNewMonth } from '~/utils/dates';
 import { useTranslation } from 'react-i18next';
 
+const floatingControl =
+  'rounded-full bg-secondary/90 shadow-sm ring-1 ring-border/50 backdrop-blur-xl';
+
 const FriendPage: NextPageWithUser = ({ user }) => {
   const { t } = useTranslation();
   const router = useRouter();
   const { friendId } = router.query;
 
   const _friendId = parseInt(friendId as string);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const settleTrigger = useRef<HTMLButtonElement>(null);
 
   const friendQuery = api.user.getFriend.useQuery(
     { friendId: _friendId },
@@ -66,18 +75,45 @@ const FriendPage: NextPageWithUser = ({ user }) => {
   );
   const breakdown = api.user.getBalanceBreakdownWithFriend.useQuery(
     { friendId: _friendId },
-    {
-      enabled:
-        !!_friendId &&
-        !!listedExpenses?.length &&
-        !!balances.data &&
-        balances.data.every((b) => !b.amount),
-    },
+    { enabled: !!_friendId },
   );
   const expenseSearch = useExpenseSearch(listedExpenses, getExpenseOtherText);
+  const canSettle = getSettleableCurrencies(breakdown.data ?? []).length > 0;
 
-  const youLent = balances.data?.filter((b) => b.amount > 0);
-  const youOwe = balances.data?.filter((b) => b.amount < 0);
+  const outstanding = balances.data?.filter((b) => b.amount !== 0);
+  const grouped = breakdown.data?.filter((b) => b.groups.length) ?? [];
+  const settled =
+    !!listedExpenses?.length &&
+    !expenseSearch.isFiltering &&
+    outstanding?.length === 0 &&
+    breakdown.data?.every((b) => !b.total && !b.nonGroup && b.groups.every((g) => !g.amount));
+  const showSummary = !!outstanding?.length || !!settled || grouped.length > 0;
+
+  const totals = (
+    <span className="flex min-w-0 flex-1 flex-col gap-2 text-[15px] leading-5 text-muted-foreground [container-type:inline-size]">
+      {!outstanding?.length &&
+        (settled
+          ? emptyCopy(t, 'friend-clear', { name: friendName ?? '' }).title
+          : t('group.page_title'))}
+      {outstanding?.map(({ currency, amount }) => {
+        const value = compactMoney(amount, currency);
+        return (
+          <span key={currency}>
+            {amount > 0 ? t('balances.you_are_owed') : t('balances.you_owe')}
+            <span
+              className={`block whitespace-nowrap font-semibold tabular-nums leading-tight ${
+                amount > 0 ? 'text-positive' : 'text-negative'
+              }`}
+              // Budget two thirds of an em per character when a long total needs to shrink.
+              style={{ fontSize: `min(1.75rem, ${150 / value.length}cqi)` }}
+            >
+              {value}
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
 
   return (
     <>
@@ -85,33 +121,68 @@ const FriendPage: NextPageWithUser = ({ user }) => {
         <title>{t('balances.page_title')}</title>
         <link rel="icon" href="/favicon.ico" />
       </Head>
-      <MainLayout
-        title={
-          <div className="flex items-center gap-2">
-            <Link href="/balances">
-              <ChevronLeftIcon className="mr-1 h-6 w-6" />
-            </Link>
-            <p className="text-lg font-normal">{friendQuery.data?.name}</p>
-          </div>
-        }
-        actions={
-          <DeleteFriend
-            friendId={_friendId}
-            disabled={!(youLent?.length === 0 && youOwe?.length === 0)}
-          />
-        }
-        header={
-          <div className="flex w-full items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Link href="/balances">
-                <ChevronLeftIcon className="mr-1 h-6 w-6" />
-              </Link>
-              <UserAvatar user={friendQuery.data} size={25} />
-              {friendQuery.data?.name}
-            </div>
-          </div>
-        }
-      >
+      <MainLayout>
+        <header className="pointer-events-none sticky top-0 z-10 flex items-center gap-2 px-4 py-3 [&>*]:pointer-events-auto">
+          <Link
+            href="/balances"
+            aria-label={t('common.back')}
+            className={`${floatingControl} flex h-11 w-11 shrink-0 items-center justify-center hover:bg-accent`}
+          >
+            <ChevronLeftIcon size={22} />
+          </Link>
+          {friendQuery.data && (
+            <>
+              <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+                <PopoverTrigger
+                  className={`${floatingControl} flex h-11 min-w-0 items-center gap-2 pl-1.5 pr-4 font-semibold hover:bg-accent`}
+                >
+                  <span aria-hidden className="shrink-0">
+                    <UserAvatar user={friendQuery.data} size={32} />
+                  </span>
+                  <span className="truncate">{friendName ?? friendQuery.data.email}</span>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-52 rounded-xl p-1">
+                  <Button
+                    variant="ghost"
+                    className="h-11 w-full justify-start gap-3 px-3 hover:bg-accent"
+                    disabled={!canSettle}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      settleTrigger.current?.click();
+                    }}
+                  >
+                    <ArrowLeftRight size={18} /> {t('settle.settle_up')}
+                  </Button>
+                  <Export
+                    expenses={expenses.data ?? []}
+                    fileName={`expenses_with_${friendName ?? friendQuery.data.id}`}
+                    currentUserId={user.id}
+                    friendName={friendName ?? ''}
+                    friendId={friendQuery.data.id}
+                    disabled={!expenses.data?.length}
+                  />
+                  <DeleteFriend friendId={_friendId} disabled={outstanding?.length !== 0} />
+                </PopoverContent>
+              </Popover>
+              <div className={`${floatingControl} ml-auto flex shrink-0 items-center`}>
+                <SettleUp
+                  key={friendQuery.data.id}
+                  friend={friendQuery.data}
+                  currentUser={user}
+                  triggerRef={settleTrigger}
+                />
+                <Link
+                  href={`/add?friendId=${friendQuery.data.id}`}
+                  aria-label={t('nav.add_expense')}
+                  title={t('nav.add_expense')}
+                  className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-accent hover:text-primary"
+                >
+                  <PlusIcon size={22} />
+                </Link>
+              </div>
+            </>
+          )}
+        </header>
         {!friendQuery.data &&
         (friendQuery.isSuccess || friendQuery.error?.data?.code === 'NOT_FOUND') ? (
           <EmptyState id="friend-missing" onAction={() => void router.push('/balances')} />
@@ -131,75 +202,46 @@ const FriendPage: NextPageWithUser = ({ user }) => {
           friendQuery.isLoading ||
           !friendQuery.data ? null : (
           <motion.div className="mb-28" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            <div className="mx-4 flex flex-wrap gap-2">
-              <div className=" text-negative">
-                {(youOwe?.length ?? 0) > 0 && (
-                  <>
-                    {t('balances.you_owe')}{' '}
-                    {youOwe?.map((b, index) => (
-                      <span key={b.currency}>
-                        <span className=" font-semibold tracking-wide">
-                          {b.currency} {toUIString(b.amount)}
-                        </span>
-                        {youOwe.length - 1 === index ? '' : ' + '}
-                      </span>
+            {showSummary ? (
+              <div className="mx-4 mt-2 rounded-2xl bg-secondary">
+                {grouped.length && !settled ? (
+                  <details key={_friendId} className="group">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+                      {totals}
+                      <ChevronDown
+                        aria-hidden
+                        size={18}
+                        className="shrink-0 text-muted-foreground group-open:rotate-180"
+                      />
+                    </summary>
+                    {grouped.map(({ currency, groups, nonGroup }) => (
+                      <div
+                        key={currency}
+                        className="space-y-2 border-t px-4 py-3 text-sm tabular-nums"
+                      >
+                        {groups.map(({ groupId, name, amount }) => (
+                          <div key={groupId} className="flex items-baseline justify-between gap-3">
+                            <span className="truncate">{name ?? t('settle.group_you_left')}</span>
+                            <span className={amount > 0 ? 'text-positive' : 'text-negative'}>
+                              {describeAmount(t, amount, currency)}
+                            </span>
+                          </div>
+                        ))}
+                        {nonGroup !== 0 && (
+                          <p className="text-muted-foreground">
+                            {t('settle.outside_groups', {
+                              amount: describeAmount(t, nonGroup, currency),
+                            })}
+                          </p>
+                        )}
+                      </div>
                     ))}
-                  </>
+                  </details>
+                ) : (
+                  <div className="p-4">{totals}</div>
                 )}
               </div>
-              <div>{(youOwe?.length ?? 0) > 0 && (youLent?.length ?? 0) > 0 ? '+' : null}</div>
-              <div className=" text-positive">
-                {(youLent?.length ?? 0) > 0 && (
-                  <>
-                    {t('friend.you_lent')}{' '}
-                    {youLent?.map((b, index) => (
-                      <span key={b.currency}>
-                        <span className=" font-semibold tracking-wide">
-                          {b.currency} {toUIString(b.amount)}
-                        </span>
-                        {youLent.length - 1 === index ? '' : ' + '}
-                      </span>
-                    ))}
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="mb-4 mt-6 flex justify-center gap-2 px-2 ">
-              {friendQuery.data ? (
-                <SettleUp key={friendQuery.data.id} friend={friendQuery.data} currentUser={user} />
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="w-[150px] gap-1 text-sm lg:w-[180px]"
-                  disabled
-                >
-                  {t('settle.settle_up')}
-                </Button>
-              )}
-
-              <Link href={`/add?friendId=${friendQuery.data.id}`}>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="w-[150px] gap-1 text-sm lg:w-[180px]"
-                >
-                  <PlusIcon className="h-4 w-4 text-muted-foreground" /> {t('nav.add_expense')}
-                </Button>
-              </Link>
-              <Export
-                expenses={expenses.data ?? []}
-                fileName={`expenses_with_${friendQuery.data?.name}`}
-                currentUserId={user.id}
-                friendName={friendQuery.data?.name ?? ''}
-                friendId={friendQuery.data?.id ?? ''}
-                disabled={!expenses.data || expenses.data.length === 0}
-              />
-              {/* <Button size="sm" className="gap-1 text-sm lg:w-[180px]" variant="secondary">
-                <Bell className="h-4 w-4 text-muted-foreground" />
-                Remind
-              </Button> */}
-            </div>
+            ) : null}
             <RowList className="mx-4 mt-4 gap-3">
               {!expenseSearch.isFiltering && listedExpenses?.length === 0 && (
                 <EmptyState
@@ -208,18 +250,6 @@ const FriendPage: NextPageWithUser = ({ user }) => {
                   onAction={() => void router.push(`/add?friendId=${_friendId}`)}
                 />
               )}
-              {!!listedExpenses?.length &&
-                !expenseSearch.isFiltering &&
-                balances.data?.every((b) => !b.amount) &&
-                breakdown.data?.every(
-                  (b) => !b.total && !b.nonGroup && b.groups.every((g) => !g.amount),
-                ) && (
-                  <EmptyState
-                    compact
-                    id="friend-clear"
-                    values={{ name: friendName ?? friendQuery.data.email ?? '' }}
-                  />
-                )}
               {listedExpenses?.length ? (
                 <ExpenseSearch
                   key={expenseSearch.resetKey}

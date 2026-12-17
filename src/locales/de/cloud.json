@@ -99,6 +99,7 @@
     "too_long": "Feedback darf höchstens 5000 Zeichen lang sein"
   },
   "friend": {
+    "remove": "Freund entfernen",
     "in_group": "in {group}"
   },
   "group": {
@@ -209,6 +210,7 @@
     "no_payer": "Wähle aus, wer bezahlt hat, um die Ausgabe zu speichern."
   },
   "balances": {
+    "you_are_owed": "Du bekommst",
     "you_get": "Du bekommst",
     "you_get_short": "du bekommst"
   },

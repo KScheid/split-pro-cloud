@@ -17,27 +17,34 @@ export function EmptyState({ id, values, compact, onAction, disabled, children }
   const { resolvedTheme } = useTheme();
   const offline = id.endsWith('-error') && typeof navigator !== 'undefined' && !navigator.onLine;
   const { art, title, line, button } = emptyCopy(t, offline ? 'offline' : id, values);
-  const base = `/paper/v3/thumbs/empty/${art}/${resolvedTheme === 'dark' ? 'dark' : 'light'}`;
-  const layout = compact
-    ? 'py-4'
-    : id === 'group-new' || id === 'group-archived-empty'
-      ? 'pb-28 pt-2'
-      : 'min-h-[55dvh] py-8';
+  const base = `/paper/v3/thumbs/empty-v2/${art}/${resolvedTheme === 'dark' ? 'dark' : 'light'}`;
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center justify-center gap-1 text-center text-sm text-muted-foreground">
+        <p>{title}</p>
+        {button && onAction && (
+          <Button type="button" size="sm" variant="link" disabled={disabled} onClick={onAction}>
+            {button}
+          </Button>
+        )}
+        {children}
+      </div>
+    );
+  }
+  const layout =
+    id === 'group-new' || id === 'group-archived-empty' ? 'pb-28 pt-2' : 'min-h-[55dvh] py-8';
   return (
     <div className={`flex flex-col items-center justify-center gap-2 px-5 text-center ${layout}`}>
       {art && (
         <span
           aria-hidden
-          className={`aspect-[4/3] max-w-full bg-contain bg-center bg-no-repeat ${compact ? 'w-28' : 'mb-2 w-60'}`}
+          className="mb-2 aspect-[4/3] w-full max-w-60 shrink-0 bg-contain bg-center bg-no-repeat"
           style={{
-            backgroundImage:
-              art === 'kite'
-                ? `url("${base}-2x.webp")`
-                : `image-set(url("${base}-2x.webp") 2x, url("${base}-3x.webp") 3x)`,
+            backgroundImage: `image-set(url("${base}-2x.webp") 2x, url("${base}-3x.webp") 3x)`,
           }}
         />
       )}
-      <p className={compact ? 'font-semibold' : 'text-xl font-semibold'}>{title}</p>
+      <p className="text-xl font-semibold">{title}</p>
       <p className="max-w-xs text-sm text-muted-foreground">{line}</p>
       {button && onAction && (
         <Button

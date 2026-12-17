@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, fontWeights, spacing } from '@/theme/tokens';
+import { androidHeaderPill, colors, fontWeights, spacing } from '@/theme/tokens';
 
 import { Icon, type IconName } from './Icon';
 import { Spinner } from './Spinner';
@@ -35,6 +35,8 @@ export interface HeaderAction {
 export interface HeaderActionsProps {
   actions: HeaderAction[];
   placement?: 'left' | 'right';
+  /** Give related Material actions a shared surface, like the iOS bar button group. */
+  grouped?: boolean;
 }
 
 // A function, not a component: Stack.Toolbar.Menu only keeps children that are MenuActions.
@@ -143,8 +145,8 @@ const toMenuAction = (item: HeaderMenuItem): MenuAction => ({
   attributes: { destructive: item.destructive, disabled: item.disabled },
 });
 
-const AndroidActions: React.FC<HeaderActionsProps> = ({ actions }) => (
-  <View style={styles.androidRow}>
+const AndroidActions: React.FC<HeaderActionsProps> = ({ actions, grouped }) => (
+  <View style={[styles.androidRow, grouped && styles.androidGroup]}>
     {actions.map((action) =>
       action.menu ? (
         <MenuView
@@ -199,6 +201,10 @@ const styles = StyleSheet.create({
   androidRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  androidGroup: {
+    ...androidHeaderPill,
+    marginEnd: spacing[2],
   },
   androidIconButton: {
     width: 48,

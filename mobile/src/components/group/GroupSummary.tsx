@@ -7,6 +7,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { groupArt, paperScrimStops, type PaperGroup } from '~/utils/paperArt';
 import { getPersonName } from '@/components/expense';
 import { Avatar, Icon, ListRow, Section, Text, icons } from '@/components/ui';
+import { BalanceAmount } from '@/components/ui/BalanceAmount';
 import { FaceStack } from '@/components/ui/FaceStack';
 import { compactMoney } from '@/lib/money';
 import { balanceColor, colors, layout, radii, spacing } from '@/theme/tokens';
@@ -68,8 +69,7 @@ export const GroupSummary: React.FC<{
         </View>
         <View style={styles.caption}>
           <Text
-            variant="title1"
-            weight="bold"
+            variant="title3"
             color="white"
             style={styles.title}
             numberOfLines={1}
@@ -87,25 +87,7 @@ export const GroupSummary: React.FC<{
         <View style={styles.summary}>
           <View style={styles.name}>
             {totals.map(([currency, amount]) => (
-              <View key={currency}>
-                <Text variant="subheadline" color="secondaryLabel">
-                  {0 === amount
-                    ? t('groups.net_balance')
-                    : 0 < amount
-                      ? t('balances.you_are_owed')
-                      : t('balances.you_owe')}
-                </Text>
-                <Text
-                  variant="title1"
-                  color={balanceColor(amount)}
-                  weight="semibold"
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  tabular
-                >
-                  {compactMoney(amount, currency)}
-                </Text>
-              </View>
+              <BalanceAmount key={currency} currency={currency} amount={amount} />
             ))}
           </View>
         </View>
@@ -127,7 +109,7 @@ export const GroupBalances: React.FC<{
   const myBalances = getMyBalances(groupBalances, userId);
 
   if (!myBalances.length) {
-    return <EmptyState id="group-clear" />;
+    return <EmptyState compact id="group-clear" />;
   }
 
   return (
@@ -171,7 +153,7 @@ export const GroupBalances: React.FC<{
 
 const styles = StyleSheet.create({
   cover: {
-    minHeight: 300,
+    minHeight: 260,
     justifyContent: 'flex-end',
     backgroundColor: colors.cover,
     overflow: 'hidden',

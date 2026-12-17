@@ -99,6 +99,7 @@
     "too_long": "Feedback mag maximaal 5000 tekens lang zijn"
   },
   "friend": {
+    "remove": "Vriend verwijderen",
     "in_group": "in {group}"
   },
   "group": {
@@ -209,6 +210,7 @@
     "no_payer": "Kies wie heeft betaald om deze uitgave op te slaan."
   },
   "balances": {
+    "you_are_owed": "Je krijgt terug",
     "you_get": "Je krijgt",
     "you_get_short": "je krijgt"
   },

@@ -99,6 +99,7 @@
     "too_long": "El comentario debe tener como máximo 5000 caracteres"
   },
   "friend": {
+    "remove": "Eliminar amigo",
     "in_group": "en {group}"
   },
   "group": {
@@ -209,6 +210,7 @@
     "no_payer": "Elige quién pagó para guardar este gasto."
   },
   "balances": {
+    "you_are_owed": "Te deben",
     "you_get": "Te deben",
     "you_get_short": "te deben"
   },

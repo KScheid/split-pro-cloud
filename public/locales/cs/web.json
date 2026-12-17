@@ -138,6 +138,7 @@
     "page_title": "Zbývající dluhy",
     "settled_up": "Vyrovnáno",
     "share_text": "Mrkni na SplitPro. Je to otevřená alternative ke Splitwise",
+    "you_are_owed": "Dluží vám",
     "you_get": "Dostanete",
     "you_get_short": "dostanete",
     "you_owe": "Dlužíte",
@@ -290,6 +291,7 @@
     "delete_failed": "Nepodařilo se odstranit přítele",
     "export": "Exportovat",
     "in_group": "ve skupině {group}",
+    "remove": "Odebrat přítele",
     "you_lent": "Půjčili jste"
   },
   "group": {
