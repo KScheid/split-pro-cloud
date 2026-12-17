@@ -4,7 +4,7 @@ import { getGroupTotalsWhere } from '~/utils/balances';
 import { getSpending, spendingInput } from '../services/spending';
 import { createTRPCRouter, groupProcedure, protectedProcedure } from '~/server/api/trpc';
 import { db } from '~/server/db';
-import { createGroupWithArt, liveLookup, matchArt, seededArt } from '~/server/groupArt';
+import { liveLookup, matchArt } from '~/server/groupArt';
 import { isArtKey } from '~/utils/paperArt';
 import { withSignedReceipt } from '~/server/storage';
 import { runBalanceTransaction } from '../services/balanceTransaction';
@@ -15,10 +15,10 @@ import {
   getMultiPayerOptions,
   joinGroup,
 } from '../services/splitService';
-import { assertCanSaveGroupExpense, assertKnownUsers } from '../services/accessControl';
+import { assertCanSaveGroupExpense } from '../services/accessControl';
+import { addMembersIn, createGroupIn, prepareGroupUpdate, updateGroupIn } from '../services/groups';
 import { archiveGroup, assertGroupNotArchived, unarchiveGroup } from '../services/groupArchive';
 import { TRPCError } from '@trpc/server';
-import { nanoid } from 'nanoid';
 import { CURRENCIES } from '~/lib/currency';
 import {
   defaultSplitSchema,
@@ -47,57 +47,23 @@ export const groupRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const art = await matchArt(input.name, liveLookup(ctx.session.user.id));
-      return ctx.db.$transaction((tx) =>
-        createGroupWithArt(
-          tx,
-          {
-            name: input.name,
-            publicId: nanoid(),
-            userId: ctx.session.user.id,
-            defaultCurrency: input.currency ?? 'USD',
-            groupUsers: {
-              create: {
-                userId: ctx.session.user.id,
-              },
-            },
-          },
-          art,
-        ),
-      );
+      return ctx.db.$transaction((tx) => createGroupIn(tx, ctx.session.user.id, input, art));
     }),
 
   setPicture: groupProcedure
     .input(z.object({ artKey: z.string().refine(isArtKey) }))
-    .mutation(({ ctx, input: { groupId, artKey } }) =>
-      ctx.db.$transaction(async (tx) => {
-        await assertGroupNotArchived(tx, groupId);
-        return tx.group.update({
-          where: { id: groupId },
-          data: { artKey, artSource: 'user' },
-        });
-      }),
-    ),
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const changes = await prepareGroupUpdate(ctx.db, userId, input);
+      return ctx.db.$transaction((tx) => updateGroupIn(tx, userId, input.groupId, changes));
+    }),
 
   rename: groupProcedure
     .input(z.object({ name: z.string().trim().min(1).max(500) }))
-    .mutation(async ({ ctx, input: { groupId, name } }) => {
-      const group = await ctx.db.group.findUniqueOrThrow({ where: { id: groupId } });
-      if (group.name === name) return group;
-      const art =
-        group.artSource === 'user' || group.archivedAt
-          ? null
-          : await matchArt(name, liveLookup(ctx.session.user.id));
-
-      return ctx.db.$transaction(async (tx) => {
-        // A manual picture may have been saved while Jev was answering.
-        const [current] = await tx.$queryRaw<{ artSource: string | null }[]>`
-          SELECT "artSource" FROM "Group" WHERE id = ${groupId} FOR UPDATE`;
-        await assertGroupNotArchived(tx, groupId);
-        return tx.group.update({
-          where: { id: groupId },
-          data: current?.artSource === 'user' ? { name } : { name, ...(art ?? seededArt(groupId)) },
-        });
-      });
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const changes = await prepareGroupUpdate(ctx.db, userId, input);
+      return ctx.db.$transaction((tx) => updateGroupIn(tx, userId, input.groupId, changes));
     }),
 
   /** The groups an expense can be added to: archived ones are left out. */
@@ -403,25 +369,10 @@ export const groupRouter = createTRPCRouter({
   addMembers: groupProcedure
     .input(z.object({ userIds: z.array(z.number()) }))
     .mutation(async ({ input, ctx }) => {
-      const userIds = [...new Set(input.userIds)];
-      await assertKnownUsers(ctx.session.user.id, userIds);
-
-      if (
-        0 < (await ctx.db.user.count({ where: { id: { in: userIds }, deletedAt: { not: null } } }))
-      ) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: "That account doesn't exist anymore" });
-      }
-
-      return ctx.db.$transaction(async (tx) => {
-        await assertGroupNotArchived(tx, input.groupId);
-        return tx.groupUser.createMany({
-          data: userIds.map((userId) => ({
-            groupId: input.groupId,
-            userId,
-          })),
-          skipDuplicates: true,
-        });
-      });
+      const { count } = await ctx.db.$transaction((tx) =>
+        addMembersIn(tx, ctx.session.user.id, input.groupId, input.userIds),
+      );
+      return { count };
     }),
 
   leaveGroup: groupProcedure
