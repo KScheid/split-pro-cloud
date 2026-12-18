@@ -9,6 +9,7 @@ import { getPersonName } from '@/components/expense';
 import { Avatar, Icon, ListRow, Section, Text, icons } from '@/components/ui';
 import { BalanceAmount } from '@/components/ui/BalanceAmount';
 import { FaceStack } from '@/components/ui/FaceStack';
+import { useSideInsets } from '@/components/ui/ScreenInsets';
 import { compactMoney } from '@/lib/money';
 import { balanceColor, colors, layout, radii, spacing } from '@/theme/tokens';
 import { PaperCover } from './PaperCover';
@@ -34,6 +35,11 @@ export const GroupSummary: React.FC<{
 }> = ({ group, userId, groupBalances, members, showClear, onInfo }) => {
   const { t } = useTranslation();
   const { name } = group;
+  // The group screen isn't padded by `ScreenInsets`: the cover still runs under bars on the side
+  // (iPhone Duo), past the list's side insets, but its name and faces stay clear of them.
+  const side = useSideInsets();
+  const left = side.padded ? 0 : side.left;
+  const right = side.padded ? 0 : side.right;
   const totals = Object.entries(
     getMyBalances(groupBalances, userId).reduce<Record<string, number>>((acc, balance) => {
       acc[balance.currency] = (acc[balance.currency] ?? 0) + balance.amount;
@@ -44,7 +50,7 @@ export const GroupSummary: React.FC<{
   return (
     <>
       <Pressable
-        style={styles.cover}
+        style={[styles.cover, { marginLeft: -left, marginRight: -right }]}
         accessibilityRole="button"
         accessibilityLabel={`${name}, ${t('groups.info')}`}
         onPress={onInfo}
@@ -67,7 +73,7 @@ export const GroupSummary: React.FC<{
             <Rect width="100%" height="100%" fill="url(#caption)" />
           </Svg>
         </View>
-        <View style={styles.caption}>
+        <View style={[styles.caption, { marginLeft: left, marginRight: right }]}>
           <Text
             variant="title3"
             color="white"

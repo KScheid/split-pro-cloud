@@ -1,8 +1,18 @@
 import { SegmentedControl } from '@expo/ui/community/segmented-control';
 import { SplitType } from '@prisma/client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Dimensions,
+  Keyboard,
+  type KeyboardEvent,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { toInteger, toSignedUIString } from '~/utils/numbers';
@@ -189,6 +199,36 @@ const SplitInputs: React.FC<{ splitType: EditableSplitType; disabled: boolean }>
 };
 
 /**
+ * The keyboard's height while it's up (iOS). The split list gets that much room at its end, so UIKit
+ * can scroll the focused value above the keyboard. This replaces the scroll view's
+ * `automaticallyAdjustKeyboardInsets`, which inside the sheet mismeasures the keyboard and scrolls
+ * the list too far, sliding rows under the split-type tabs (two of them on iPhone Duo's outer
+ * display). Android's sheet makes room for the keyboard itself.
+ */
+const useKeyboardRoom = () => {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if ('ios' !== Platform.OS) return;
+    // Show, and frame changes while it's up (an iPad keyboard docking, undocking or splitting).
+    const update = (event: KeyboardEvent) =>
+      setHeight(
+        event.endCoordinates.screenY >= Dimensions.get('screen').height
+          ? 0
+          : event.endCoordinates.height,
+      );
+    const show = Keyboard.addListener('keyboardWillShow', update);
+    const change = Keyboard.addListener('keyboardWillChangeFrame', update);
+    const hide = Keyboard.addListener('keyboardWillHide', () => setHeight(0));
+    return () => {
+      show.remove();
+      change.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
+};
+
+/**
  * The split editor, like the web's split drawer: a segmented control for the split type, everyone's
  * values, and what's left to assign. It can't be closed until the split adds up.
  */
@@ -200,6 +240,7 @@ export const SplitEditorSheet: React.FC = () => {
   const splitType = useAddExpenseStore((s) => s.splitType);
   const isWaitingForInvite = useAddExpenseStore(isSplitWaitingForInvite);
   const { setSplitType, setSplitScreenOpen } = useAddExpenseStore((s) => s.actions);
+  const keyboardHeight = useKeyboardRoom();
 
   const close = () => {
     if (canSplitScreenClosed) {
@@ -240,9 +281,9 @@ export const SplitEditorSheet: React.FC = () => {
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
-          { paddingBottom: insets.bottom },
+          // Room to scroll the last rows above the keyboard.
+          { paddingBottom: Math.max(insets.bottom, keyboardHeight) },
           isWaitingForInvite ? styles.disabled : null,
         ]}
       >
