@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { MAX_AMOUNT_CENTS, isAmountWithinLimit, toUIString } from '~/utils/numbers';
@@ -6,8 +7,8 @@ import { InvalidExpenseError, SETTLEMENT_PARTIES_MESSAGE } from '~/utils/splits'
 import { toast } from '@/components/ui';
 import { api } from '@/lib/api';
 import { showMessage } from '@/lib/dialogs';
-import { goBackOr } from '@/lib/navigation';
-import { getErrorMessage, runGuarded } from '@/lib/submitGuard';
+import { usePaneNavigation } from '@/components/twoPane/paneNavigation';
+import { type SubmitGuard, getErrorMessage, runGuarded } from '@/lib/submitGuard';
 import { useSubmitGuard } from '@/lib/useSubmitGuard';
 import {
   NO_PAYER_MESSAGE,
@@ -29,6 +30,14 @@ type FocusableField = Exclude<Extract<SaveProblem, { field: string }>['field'], 
  * `beforeClose` first. Save is always tappable: when something is missing it explains what in an
  * alert, then calls `onFocusField` with the field to fix.
  */
+const saveGuards = new Set<SubmitGuard>();
+
+/**
+ * Whether an add or edit form is saving (or closing after saving). Such a form isn't moved when
+ * the window changes between one and two panes: it closes on its own when the save is done.
+ */
+export const isSavingExpense = () => [...saveGuards].some((guard) => guard.busy);
+
 export const useSaveExpense = (
   expenseId: string | undefined,
   beforeClose?: () => void,
@@ -36,10 +45,17 @@ export const useSaveExpense = (
 ) => {
   const { t } = useTranslation();
   const utils = api.useUtils();
+  const pane = usePaneNavigation();
   const userMutation = api.user.addOrEditExpense.useMutation();
   const groupMutation = api.group.addOrEditExpense.useMutation();
   const rememberCurrency = useRecentCurrencies((s) => s.remember);
   const submitGuard = useSubmitGuard();
+  useEffect(() => {
+    saveGuards.add(submitGuard);
+    return () => {
+      saveGuards.delete(submitGuard);
+    };
+  }, [submitGuard]);
 
   const amount = useAddExpenseStore((s) => s.amount);
 
@@ -103,7 +119,7 @@ export const useSaveExpense = (
     ]).catch(console.error);
     toast.success(expenseId ? t('expense.updated') : t('expense.added'));
     beforeClose?.();
-    goBackOr();
+    pane.close();
 
     if (!expenseId) {
       offerPushAfterExpense(t).catch(console.warn);
