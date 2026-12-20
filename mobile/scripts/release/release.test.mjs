@@ -12,6 +12,13 @@ import { fileURLToPath } from 'node:url';
 import { describeError, redact } from './api.mjs';
 import { extractWhatsNew, versionFromTag } from './notes.mjs';
 import { decideFromBuildsFile, decideRelease, latestStoreBuilds } from './ota.mjs';
+import {
+  checkSmoke,
+  newestRecords,
+  recordDigest,
+  recordsFromMarker,
+  recordsFromStatuses,
+} from './smoke-gate.mjs';
 
 describe('over-the-air or store build', () => {
   const build = (platform, overrides = {}) => ({
@@ -148,12 +155,104 @@ describe('over-the-air or store build', () => {
     assert.doesNotMatch(ota, /eas build|eas submit|play\.mjs|appstore\.mjs/);
     assert.match(
       workflow,
-      /build-and-test-tracks:\n\s+needs: \[prepare, decide\]\n\s+# [^\n]+\n\s+if: \$\{\{ !cancelled\(\) && needs\.prepare\.result == 'success' && needs\.decide\.outputs\.mode != 'update' \}\}/,
+      /build-and-test-tracks:\n\s+needs: \[prepare, decide, smoke-gate\]\n(\s+# [^\n]+\n)+\s+if: \$\{\{ !cancelled\(\) && needs\.prepare\.result == 'success' && needs\.smoke-gate\.result == 'success' && needs\.decide\.outputs\.mode != 'update' \}\}/,
     );
     assert.match(workflow, /versionFromTag\(process\.env\.TAG\)/);
     assert.equal(versionFromTag('mobile-v1.0.1'), '1.0.1');
     ['v1.0.1', 'untagged-0a1b2c', 'mobile-v1.0'].forEach((tag) =>
       assert.throws(() => versionFromTag(tag), /not a mobile release tag/, tag),
+    );
+  });
+});
+
+describe('release gate: the smoke test', () => {
+  const commit = 'a'.repeat(40);
+  const now = new Date('2026-12-20T12:00:00Z');
+  const hoursAgo = (hours) => new Date(now.getTime() - hours * 3_600_000).toISOString();
+  const result = (state, hours) => ({ state, at: hoursAgo(hours) });
+  const marked = (platform, state, hours) => {
+    const at = hoursAgo(hours);
+    return { state, at, digest: recordDigest({ commit, platform, state, at }) };
+  };
+
+  it('should pass only when the latest run on both platforms passed within the window', () => {
+    const records = { android: result('success', 1), ios: result('success', 5) };
+    assert.deepEqual(checkSmoke({ commit, records, now }), { ok: true, problems: [] });
+    const onlyAndroid = checkSmoke({ commit, records: { android: records.android }, now });
+    assert.equal(onlyAndroid.ok, false);
+    assert.match(onlyAndroid.problems.join(), /iOS: no smoke test result for aaaaaaaaaaaa/);
+    const stale = checkSmoke({ commit, records: { ...records, ios: result('success', 7) }, now });
+    assert.match(stale.problems.join(), /iOS: the smoke test passed 7\.0 hours ago/);
+    assert.equal(checkSmoke({ commit, records, now, maxAge: 4 }).ok, false);
+    const failed = checkSmoke({
+      commit,
+      records: { ...records, android: result('failure', 0.5) },
+      now,
+    });
+    assert.match(failed.problems.join(), /Android: the latest smoke test run .* didn't pass/);
+    const future = { ...records, android: result('success', -2) };
+    assert.equal(checkSmoke({ commit, records: future, now }).ok, false);
+  });
+
+  it('should take the newest result per platform, so a newer failure beats an older pass', () => {
+    const local = recordsFromMarker(commit, {
+      platforms: { android: marked('android', 'success', 2), ios: marked('ios', 'success', 1) },
+    });
+    const remote = recordsFromStatuses([
+      { context: 'mobile-smoke/android', state: 'failure', created_at: hoursAgo(1) },
+      { context: 'mobile-smoke/android', state: 'success', created_at: hoursAgo(3) },
+      { context: 'mobile-smoke/ios', state: 'failure', created_at: hoursAgo(4) },
+      { context: 'ci/other', state: 'success', created_at: hoursAgo(0) },
+    ]);
+    const newest = newestRecords(local, remote);
+    assert.equal(newest.android.state, 'failure');
+    assert.equal(newest.ios.state, 'success');
+    assert.equal(checkSmoke({ commit, records: newest, now }).ok, false);
+    // A fresh local pass after CI's failure counts.
+    const rerun = recordsFromMarker(commit, {
+      platforms: { android: marked('android', 'success', 0.2) },
+    });
+    assert.equal(newestRecords(local, remote, rerun).android.state, 'success');
+    assert.deepEqual(recordsFromStatuses(null), {});
+  });
+
+  it('should ignore marker records for another commit, platform, result or time', () => {
+    const record = marked('android', 'success', 1);
+    for (const platforms of [
+      { android: { ...record, at: hoursAgo(0.5) } },
+      // A failure edited into a pass.
+      { android: { ...marked('android', 'failure', 1), state: 'success' } },
+      { ios: record },
+    ]) {
+      assert.deepEqual(recordsFromMarker(commit, { platforms }), {});
+    }
+    assert.deepEqual(recordsFromMarker('b'.repeat(40), { platforms: { android: record } }), {});
+    assert.equal(
+      recordsFromMarker(commit, { platforms: { android: record } }).android.state,
+      'success',
+    );
+  });
+
+  it('should be required before either way of publishing, in the workflow and by hand', () => {
+    const workflow = readFileSync(
+      fileURLToPath(new URL('../../../.github/workflows/mobile-release.yml', import.meta.url)),
+      'utf8',
+    );
+    assert.match(workflow, /ota-update:\n\s+needs: \[prepare, decide, smoke-gate\]/);
+    assert.match(workflow, /smoke-gate:\n\s+needs: \[prepare, smoke-android\]/);
+    assert.match(workflow, /ota\.mjs gate --commit "\$\(git rev-parse HEAD\)" --github\n/);
+    assert.match(workflow, /uses: \.\/\.github\/workflows\/mobile-smoke\.yml/);
+    const smoke = readFileSync(
+      fileURLToPath(new URL('../../../.github/workflows/mobile-smoke.yml', import.meta.url)),
+      'utf8',
+    );
+    assert.match(smoke, /group: mobile-smoke-\$\{\{ github\.event\.pull_request\.number &&/);
+    assert.match(smoke, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
+    const ota = readFileSync(fileURLToPath(new URL('./ota.mjs', import.meta.url)), 'utf8');
+    const publish = ota.slice(ota.indexOf('const publish ='), ota.indexOf('const main ='));
+    assert.ok(
+      publish.indexOf('gateCommit(') < publish.indexOf("'update'"),
+      'publish checks the gate before running eas update',
     );
   });
 });
