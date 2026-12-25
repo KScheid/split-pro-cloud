@@ -584,5 +584,30 @@
     "list_failed": "Couldn’t load these expenses.",
     "try_again": "Try again",
     "list_truncated": "Showing the newest 300."
+  },
+  "server": {
+    "label": "Server",
+    "change": "Change server",
+    "save": "Save server",
+    "invalid": "Enter an address like http://192.168.1.10:3000",
+    "unreachable": "Can't reach SplitPro at that address",
+    "saved_restart": "Saved. Close and reopen the app to connect.",
+    "unchanged": "That's the server already in use"
+  },
+  "payment": {
+    "title": "Pay with",
+    "open_failed": "Couldn't open that app",
+    "venmo_placeholder": "Venmo username",
+    "paypal_placeholder": "PayPal.Me username",
+    "zelle_placeholder": "Zelle phone or email",
+    "profile_footer": "Friends see these on your page so they can pay you."
+  },
+  "friend_edit": {
+    "title": "Edit friend",
+    "saved": "Friend updated",
+    "email": "Email",
+    "email_footer": "Optional. With an email they can sign in later and see this history.",
+    "add_by_name": "Add “{{name}}” without email",
+    "add_by_name_hint": "Adds a friend by name only. You can add their email or payment info later from their page."
   }
 }
