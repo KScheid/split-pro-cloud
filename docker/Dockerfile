@@ -2,6 +2,9 @@ FROM node:24.24.0-alpine AS base
 ENV SKIP_ENV_VALIDATION="true"
 ENV DOCKER_OUTPUT=1
 ENV NEXT_TELEMETRY_DISABLED 1
+# TheBox fork: set to "true" for self-hosted builds (turns off splitpro.app analytics)
+ARG NEXT_PUBLIC_SELF_HOSTED=""
+ENV NEXT_PUBLIC_SELF_HOSTED=$NEXT_PUBLIC_SELF_HOSTED
 
 RUN apk add --no-cache libc6-compat openssl
 RUN apk update

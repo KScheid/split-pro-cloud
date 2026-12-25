@@ -2,6 +2,7 @@ import { type ConfigContext, type ExpoConfig } from 'expo/config';
 import {
   AndroidConfig,
   type ConfigPlugin,
+  withAndroidManifest,
   withAndroidColors,
   withAndroidColorsNight,
   withAndroidStyles,
@@ -52,13 +53,27 @@ const withBrandAndroidAccent: ConfigPlugin = (config) => {
   });
 };
 
+/**
+ * TheBox fork: SELF_HOSTED=1 builds a copy for a self-hosted server. It installs next to the
+ * store app (own package id), allows plain http (LAN addresses like http://192.168.1.10:3000),
+ * and turns off the store app's over-the-air updates, push project and splitpro.app links.
+ */
+const SELF_HOSTED = '1' === process.env.SELF_HOSTED;
+
+const withCleartextTraffic: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (mod) => {
+    const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
+    app.$['android:usesCleartextTraffic'] = 'true';
+    return mod;
+  });
+
 // @koushikdotdev/splitpro on expo.dev. Push tokens and EAS builds are tied to it.
 const EAS_PROJECT_ID = '82694b46-ca71-4652-a8cf-2674a5ced9e4';
 
 // The release workflow sets APP_VERSION from the release tag (see RELEASING.md).
 const APP_VERSION = process.env.APP_VERSION || '1.0.0';
 
-const appConfig = ({ config }: ConfigContext): ExpoConfig => ({
+const storeConfig = ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'SplitPro',
   slug: 'splitpro',
@@ -151,5 +166,26 @@ const appConfig = ({ config }: ConfigContext): ExpoConfig => ({
     typedRoutes: true,
   },
 });
+
+const selfHostedConfig = (context: ConfigContext): ExpoConfig => {
+  const { owner: _owner, updates: _updates, extra, ...base } = storeConfig(context);
+  const { eas: _eas, ...restExtra } = extra ?? {};
+  return {
+    ...base,
+    name: 'SplitPro (TheBox)',
+    updates: { enabled: false },
+    extra: restExtra,
+    ios: { ...base.ios, bundleIdentifier: 'app.splitpro.thebox', associatedDomains: [] },
+    android: {
+      ...base.android,
+      package: 'app.splitpro.thebox',
+      googleServicesFile: undefined,
+      intentFilters: [],
+    },
+  };
+};
+
+const appConfig = (context: ConfigContext): ExpoConfig =>
+  SELF_HOSTED ? withCleartextTraffic(selfHostedConfig(context)) : storeConfig(context);
 
 export default (context: ConfigContext): ExpoConfig => withBrandAndroidAccent(appConfig(context));

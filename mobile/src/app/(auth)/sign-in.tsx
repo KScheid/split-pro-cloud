@@ -7,6 +7,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { z } from 'zod';
 
+import { ServerAddress } from '@/components/ServerAddress';
 import { Button, Input, Screen, Spinner, Text, toast } from '@/components/ui';
 import { AuthApiError, type SignInResult, getAuthProviders, sendEmailCode } from '@/lib/authApi';
 import { isAppleSignInAvailable, signInWithApple, signInWithGoogle } from '@/lib/socialAuth';
@@ -242,6 +243,7 @@ const SignIn = () => {
               />
             </>
           ) : null}
+          <ServerAddress disabled={busy} />
         </View>
       </View>
     </Screen>

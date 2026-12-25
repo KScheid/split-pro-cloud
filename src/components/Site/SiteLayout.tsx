@@ -39,7 +39,10 @@ export const SiteLayout: React.FC<{ children: React.ReactNode }> = ({ children }
         media="(prefers-color-scheme: dark)"
         content="#1d201f"
       />
-      {'production' === process.env.NODE_ENV ? <script {...UMAMI_SCRIPT} /> : null}
+      {/* TheBox fork: no splitpro.app analytics on a self-hosted copy */}
+      {'production' === process.env.NODE_ENV && 'true' !== process.env.NEXT_PUBLIC_SELF_HOSTED ? (
+        <script {...UMAMI_SCRIPT} />
+      ) : null}
     </Head>
     <a
       href="#content"
