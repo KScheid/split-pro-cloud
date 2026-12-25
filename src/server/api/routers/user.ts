@@ -22,6 +22,7 @@ import {
   deleteFriendship,
 } from '../services/accessControl';
 import { addFriendsByEmail } from '../services/groups';
+import { normalizePaymentHandles } from '~/lib/paymentLinks';
 import { TRPCError } from '@trpc/server';
 import { randomUUID } from 'crypto';
 import { getDocumentUploadUrl, receiptBaseUrl, withSignedReceipt } from '~/server/storage';
@@ -364,18 +365,125 @@ export const userRouter = createTRPCRouter({
     }),
 
   updateUserDetail: protectedProcedure
-    .input(z.object({ name: z.string().optional(), currency: z.string().optional() }))
+    .input(
+      z.object({
+        name: z.string().optional(),
+        currency: z.string().optional(),
+        // TheBox fork: own payment handles
+        venmoUsername: z.string().max(200).nullable().optional(),
+        paypalUsername: z.string().max(200).nullable().optional(),
+        zelleContact: z.string().max(200).nullable().optional(),
+      }),
+    )
     .mutation(async ({ input, ctx }) => {
+      const { venmoUsername, paypalUsername, zelleContact, ...rest } = input;
+      const handles = normalizePaymentHandles({ venmoUsername, paypalUsername, zelleContact });
       const user = await db.user.update({
         where: {
           id: ctx.session.user.id,
         },
         data: {
-          ...input,
+          ...rest,
+          ...(0 < Object.keys(handles).length && {
+            theboxExtra: { upsert: { create: handles, update: handles } },
+          }),
         },
       });
 
       return user;
+    }),
+
+  /** TheBox fork: own Venmo / PayPal / Zelle handles for the profile screen. */
+  getMyPaymentInfo: protectedProcedure.query(({ ctx }) =>
+    db.theBoxUserExtra.findUnique({
+      where: { userId: ctx.session.user.id },
+      select: { venmoUsername: true, paypalUsername: true, zelleContact: true },
+    }),
+  ),
+
+  /** TheBox fork: add a friend by name only. They have no email, so they can't sign in. */
+  addFriendWithoutEmail: protectedProcedure
+    .input(z.object({ name: z.string().trim().min(1).max(100) }))
+    .mutation(({ input, ctx }) =>
+      db.$transaction(async (tx) => {
+        const friend = await tx.user.create({
+          data: { name: input.name, theboxExtra: { create: { addedById: ctx.session.user.id } } },
+        });
+        await tx.friendship.createMany({
+          data: [
+            { userId: ctx.session.user.id, friendId: friend.id },
+            { userId: friend.id, friendId: ctx.session.user.id },
+          ],
+          skipDuplicates: true,
+        });
+        return friend;
+      }),
+    ),
+
+  /**
+   * TheBox fork: edit a friend's name, email and payment handles. Only for friends who have never
+   * signed in; someone with an account keeps their own details on their profile.
+   */
+  updateFriend: protectedProcedure
+    .input(
+      z.object({
+        friendId: z.number(),
+        name: z.string().trim().min(1).max(100).optional(),
+        email: z.string().trim().max(320).nullable().optional(),
+        venmoUsername: z.string().max(200).nullable().optional(),
+        paypalUsername: z.string().max(200).nullable().optional(),
+        zelleContact: z.string().max(200).nullable().optional(),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      const friend = await db.user.findFirst({
+        where: {
+          id: input.friendId,
+          deletedAt: null,
+          friendOf: { some: { userId: ctx.session.user.id } },
+        },
+        include: { _count: { select: { accounts: true } } },
+      });
+      if (!friend || friend.id === ctx.session.user.id) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Friend not found' });
+      }
+      if (null !== friend.emailVerified || 0 < friend._count.accounts) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'This friend has their own account and keeps their own details',
+        });
+      }
+
+      let email: string | null | undefined;
+      if (undefined !== input.email) {
+        const typed = input.email?.trim() ?? '';
+        email = typed ? tryNormalizeEmail(typed) : null;
+        if (typed && !email) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid email address' });
+        }
+        if (email) {
+          const existing = await db.user.findUnique({ where: { email }, select: { id: true } });
+          if (existing && existing.id !== friend.id) {
+            throw new TRPCError({
+              code: 'CONFLICT',
+              message: 'Someone else already uses this email',
+            });
+          }
+        }
+      }
+
+      const { venmoUsername, paypalUsername, zelleContact } = input;
+      const handles = normalizePaymentHandles({ venmoUsername, paypalUsername, zelleContact });
+      return db.user.update({
+        where: { id: friend.id },
+        data: {
+          ...(undefined !== input.name && { name: input.name }),
+          ...(undefined !== email && { email }),
+          ...(0 < Object.keys(handles).length && {
+            theboxExtra: { upsert: { create: handles, update: handles } },
+          }),
+        },
+      });
     }),
 
   // App-icon shortcuts: only return names and IDs, not the user's entire activity feed.
@@ -505,15 +613,31 @@ export const userRouter = createTRPCRouter({
     .query(async ({ input, ctx }) => {
       // A historical balance still allows viewing and settling, not a launcher shortcut.
       if (input.shortcut) {
-        return ctx.db.user.findFirst({
+        const shortcutFriend = await ctx.db.user.findFirst({
           where: {
             id: input.friendId,
             deletedAt: null,
             friendOf: { some: { userId: ctx.session.user.id } },
           },
         });
+        // TheBox fork: same shape as the full answer below
+        return shortcutFriend
+          ? {
+              ...shortcutFriend,
+              venmoUsername: null,
+              paypalUsername: null,
+              zelleContact: null,
+              isEditable: false,
+            }
+          : null;
       }
       const friend = await db.user.findUnique({
+        include: {
+          _count: { select: { accounts: true } },
+          theboxExtra: {
+            select: { venmoUsername: true, paypalUsername: true, zelleContact: true },
+          },
+        },
         where: {
           id: input.friendId,
           OR: [
@@ -535,7 +659,18 @@ export const userRouter = createTRPCRouter({
         },
       });
 
-      return friend;
+      if (!friend) {
+        return friend;
+      }
+      // TheBox fork: friends who never signed in can be edited by the people they're friends with.
+      const { _count: counts, theboxExtra, ...rest } = friend;
+      return {
+        ...rest,
+        venmoUsername: theboxExtra?.venmoUsername ?? null,
+        paypalUsername: theboxExtra?.paypalUsername ?? null,
+        zelleContact: theboxExtra?.zelleContact ?? null,
+        isEditable: null === rest.emailVerified && 0 === counts.accounts,
+      };
     }),
 
   updatePushNotification: protectedProcedure

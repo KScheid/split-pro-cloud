@@ -25,6 +25,7 @@ import { getSettleableCurrencies } from '~/utils/settleUp';
 import { ExpenseListItem, MonthHeader, useCurrentUser } from '@/components/expense';
 import { buildFriendExpensesCsv, shareCsv } from '@/components/friend/exportCsv';
 import { FriendSummary } from '@/components/friend/FriendSummary';
+import { PaymentOptions } from '@/components/friend/PaymentOptions';
 import {
   Avatar,
   EmptyState,
@@ -244,6 +245,10 @@ export const FriendBalance: React.FC<{ friendId: number }> = ({ friendId }) => {
     <MenuView
       title={friendName}
       actions={[
+        // TheBox fork: edit friends who never signed in
+        ...(friend.isEditable
+          ? [{ id: 'edit', title: t('friend_edit.title'), image: icons.edit.ios }]
+          : []),
         {
           id: 'settle',
           title: t('balances.friend.settle_up'),
@@ -264,6 +269,8 @@ export const FriendBalance: React.FC<{ friendId: number }> = ({ friendId }) => {
         },
       ]}
       onPressAction={({ nativeEvent }) => {
+        if ('edit' === nativeEvent.event)
+          router.push({ pathname: '/edit-friend', params: { friendId: String(friendId) } });
         if ('settle' === nativeEvent.event) settleUp();
         if ('export' === nativeEvent.event) void exportExpenses();
         if ('remove' === nativeEvent.event) confirmRemove();
@@ -289,18 +296,29 @@ export const FriendBalance: React.FC<{ friendId: number }> = ({ friendId }) => {
     </MenuView>
   );
 
+  // TheBox fork: what you owe them in USD prefills Venmo / PayPal.
+  const owedUsdCents = balances
+    .filter((b) => 'USD' === b.currency.toUpperCase() && 0 > b.amount)
+    .reduce((sum, b) => sum - b.amount, 0);
   const summary = (
-    <FriendSummary
-      balances={balances}
-      breakdown={breakdownQuery.data}
-      settled={
-        !!sections.length &&
-        !balances.some((b) => b.amount) &&
-        !!breakdownQuery.data?.every(
-          (b) => !b.total && !b.nonGroup && b.groups.every((g) => !g.amount),
-        )
-      }
-    />
+    <>
+      <FriendSummary
+        balances={balances}
+        breakdown={breakdownQuery.data}
+        settled={
+          !!sections.length &&
+          !balances.some((b) => b.amount) &&
+          !!breakdownQuery.data?.every(
+            (b) => !b.total && !b.nonGroup && b.groups.every((g) => !g.amount),
+          )
+        }
+      />
+      <PaymentOptions
+        handles={friend}
+        owedUsd={0 < owedUsdCents ? owedUsdCents / 100 : undefined}
+        note="SplitPro"
+      />
+    </>
   );
 
   const list = (

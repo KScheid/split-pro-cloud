@@ -31,7 +31,6 @@ jobs:
     env:
       SELF_HOSTED: '1'
       EXPO_PUBLIC_API_URL: ${{ vars.SPLITPRO_URL || 'http://192.168.50.2:3010' }}
-      NODE_ENV: production
     steps:
       - uses: actions/checkout@v4
 

@@ -92,6 +92,15 @@ const AppLayout = () => {
         }}
       />
       <Stack.Screen
+        name="edit-friend"
+        options={{
+          ...groupedScreenOptions,
+          ...opaqueHeaderOptions,
+          presentation: 'modal',
+          title: t('friend_edit.title'),
+        }}
+      />
+      <Stack.Screen
         name="feedback"
         options={{
           ...groupedScreenOptions,

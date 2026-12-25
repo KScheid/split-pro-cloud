@@ -3,7 +3,17 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 
-import { Avatar, EmptyState, Icon, ListRow, Section, Skeleton, Text, icons } from '@/components/ui';
+import {
+  Avatar,
+  EmptyState,
+  Icon,
+  ListRow,
+  Section,
+  Skeleton,
+  Text,
+  icons,
+  toast,
+} from '@/components/ui';
 import { type RouterOutputs, api } from '@/lib/api';
 import { useAppConfig } from '@/lib/appConfig';
 import { haptics } from '@/lib/haptics';
@@ -42,6 +52,9 @@ export const SelectUserOrGroup: React.FC = () => {
   const { invitesEnabled } = useAppConfig();
 
   const friendsQuery = api.user.getFriends.useQuery();
+  // TheBox fork: add a friend by name only, without an email
+  const addByName = api.user.addFriendWithoutEmail.useMutation();
+  const utils = api.useUtils();
   const groupsQuery = api.group.getAllGroups.useQuery();
 
   const email = nameOrEmail.trim();
@@ -85,6 +98,24 @@ export const SelectUserOrGroup: React.FC = () => {
     invite(email, sendInviteEmail);
   };
 
+  const typedName = nameOrEmail.trim();
+  const nameTaken = !!friendsQuery.data?.some(
+    (friend) => friend.name?.trim().toLowerCase() === typedName.toLowerCase(),
+  );
+  const canAddByName = !isEmail && '' !== typedName && !nameTaken;
+  const onAddByName = () => {
+    addByName
+      .mutateAsync({ name: typedName })
+      .then((friend) => {
+        addOrUpdateParticipant(friend);
+        setNameOrEmail('');
+        utils.user.getFriends.invalidate().catch(console.warn);
+      })
+      .catch((error: unknown) => {
+        toast.error(error instanceof Error ? error.message : t('expense.invite_failed'));
+      });
+  };
+
   const inviteFooter = isEmail
     ? [invitesEnabled ? t('invite.warning') : null, t('expense.add_email', { email })]
         .filter(Boolean)
@@ -115,6 +146,19 @@ export const SelectUserOrGroup: React.FC = () => {
           ) : null}
         </Section>
       )}
+
+      {canAddByName ? (
+        <Section footer={t('friend_edit.add_by_name_hint')}>
+          <ListRow
+            left={<Icon name={icons.personAdd} color={colors.tint} />}
+            title={t('friend_edit.add_by_name', { name: typedName })}
+            action
+            disabled={addByName.isLoading}
+            onPress={onAddByName}
+            accessibilityLabel={t('friend_edit.add_by_name', { name: typedName })}
+          />
+        </Section>
+      ) : null}
 
       {isLoading ? <LoadingRows /> : null}
 

@@ -79,6 +79,20 @@ model User {
     feedback            Feedback[]
     notificationPreferences NotificationPreference[]
     monthlySummaries    MonthlySummaryEmail[]
+    theboxExtra         TheBoxUserExtra?
+}
+
+/// TheBox fork: extra details kept beside User (own table, so upstream code that builds User
+/// objects stays unchanged).
+model TheBoxUserExtra {
+    userId         Int     @id
+    /// Payment handles shown on the friend screen.
+    venmoUsername  String?
+    paypalUsername String?
+    zelleContact   String?
+    /// Who added this person, when they were added by name without an email.
+    addedById      Int?
+    user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model VerificationToken {

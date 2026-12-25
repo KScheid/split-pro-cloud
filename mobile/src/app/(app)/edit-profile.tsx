@@ -3,6 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
 
 import { useCurrentUser } from '@/components/expense';
+import {
+  PaymentHandleInputs,
+  fromHandleValues,
+  handleValuesEqual,
+  toHandleValues,
+} from '@/components/friend/PaymentHandleInputs';
 import { Avatar, Input, ModalHeader, Section, Text, icons, toast } from '@/components/ui';
 import { useToastAfterClose } from '@/components/ui/useToastAfterClose';
 import { api } from '@/lib/api';
@@ -23,8 +29,15 @@ const EditProfile = () => {
   const [name, setName] = useState(savedName);
   const nameRef = useRef<TextInputInstance>(null);
   const submitGuard = useSubmitGuard();
+  // TheBox fork: own Venmo / PayPal / Zelle
+  const paymentQuery = api.user.getMyPaymentInfo.useQuery();
+  const savedHandles = toHandleValues(paymentQuery.data);
+  // Null until edited, so the saved values show once they load.
+  const [editedHandles, setEditedHandles] = useState<typeof savedHandles | null>(null);
+  const handles = editedHandles ?? savedHandles;
   const trimmed = name.trim();
-  const isDirty = trimmed !== savedName.trim();
+  const handlesDirty = !!editedHandles && !handleValuesEqual(editedHandles, savedHandles);
+  const isDirty = trimmed !== savedName.trim() || handlesDirty;
   const allowClose = useConfirmDiscard(isDirty && !updateDetails.isLoading);
 
   const submit = async () => {
@@ -42,7 +55,10 @@ const EditProfile = () => {
     }
 
     try {
-      await updateDetails.mutateAsync({ name: trimmed });
+      await updateDetails.mutateAsync({
+        name: trimmed,
+        ...(handlesDirty ? fromHandleValues(handles) : {}),
+      });
     } catch (error) {
       console.warn(error);
       toast.error(t('account.details_failed'));
@@ -50,7 +66,9 @@ const EditProfile = () => {
     }
 
     // Saved: a failed refresh shouldn't keep the screen open.
-    await utils.user.me.invalidate().catch(console.warn);
+    await Promise.all([utils.user.me.invalidate(), utils.user.getMyPaymentInfo.invalidate()]).catch(
+      console.warn,
+    );
     const message = t('account.details_updated');
     afterClose(() => toast.success(message));
     allowClose();
@@ -111,6 +129,11 @@ const EditProfile = () => {
             accessibilityLabel={t('account.name_label')}
           />
         </Section>
+        <PaymentHandleInputs
+          values={handles}
+          onChange={setEditedHandles}
+          footer={t('payment.profile_footer')}
+        />
       </ScrollView>
       <ModalHeader
         title={t('account.edit_details')}
