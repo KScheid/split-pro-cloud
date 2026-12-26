@@ -2,8 +2,8 @@
  * TheBox fork: one-time copy of data from a self-hosted SplitPro (oss-apps/split-pro v2.x) database
  * into this app's database.
  *
- *   OLD_DATABASE_URL=postgresql://...  node scripts/import-selfhosted.js            # dry run
- *   OLD_DATABASE_URL=postgresql://...  node scripts/import-selfhosted.js --apply    # write
+ *   OLD_DATABASE_URL=postgresql://...  node scripts/import-selfhosted.cjs            # dry run
+ *   OLD_DATABASE_URL=postgresql://...  node scripts/import-selfhosted.cjs --apply    # write
  *
  * DATABASE_URL (this app's database) comes from the container. The old database is only read.
  *
