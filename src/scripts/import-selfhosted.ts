@@ -190,7 +190,8 @@ const main = async () => {
   // People
   const userMap = new Map<number, number>();
   for (const user of usedUsers) {
-    const email = user.email?.trim().toLowerCase() || null;
+    const trimmed = user.email?.trim().toLowerCase();
+    const email = trimmed ? trimmed : null;
     const existing = email
       ? await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } })
       : null;
