@@ -31,6 +31,8 @@ jobs:
     env:
       SELF_HOSTED: '1'
       EXPO_PUBLIC_API_URL: ${{ vars.SPLITPRO_URL || 'http://192.168.50.2:3010' }}
+      APP_VERSION: 1.0.${{ github.run_number }}
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -77,10 +79,7 @@ jobs:
         run: |
           APK=splitpro-thebox.apk
           cp mobile/android/app/build/outputs/apk/release/app-release.apk "$APK"
+          TAG="android-v$APP_VERSION"
           NOTES="Built from ${GITHUB_SHA::7}. Starts on $EXPO_PUBLIC_API_URL (changeable on the sign-in screen)."
-          if gh release view android-latest >/dev/null 2>&1; then
-            gh release upload android-latest "$APK" --clobber
-            gh release edit android-latest --notes "$NOTES"
-          else
-            gh release create android-latest "$APK" --target "$GITHUB_SHA" --title "Android app (TheBox)" --notes "$NOTES" --prerelease
-          fi
+          # One release per build, so Obtainium sees each one as a new version.
+          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "Android app (TheBox) $APP_VERSION" --notes "$NOTES" --latest

@@ -13,6 +13,19 @@
   </p>
 </p>
 
+> [!NOTE]
+> **TheBox fork.** This fork (branch `thebox`) runs splitpro.app's code on a home server, with
+> Simplify debts, friends without email, and Venmo/PayPal/Zelle handles. Server image:
+> `ghcr.io/kscheid/split-pro-cloud:latest`.
+>
+> **Android app:** get it with Obtainium so it updates on its own:
+>
+> [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/KScheid/split-pro-cloud)
+>
+> Or add `https://github.com/KScheid/split-pro-cloud` as a GitHub source in Obtainium by hand.
+> Each build is its own release (`android-v1.0.N`, file `splitpro-thebox.apk`). The app starts on
+> `http://192.168.50.2:3010`; change it under "Change server" on the sign-in screen.
+
 > [!IMPORTANT]
 > This repository is for the hosted app at [splitpro.app](https://splitpro.app). Report issues with splitpro.app here.
 >

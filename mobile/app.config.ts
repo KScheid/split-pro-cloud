@@ -179,6 +179,8 @@ const selfHostedConfig = (context: ConfigContext): ExpoConfig => {
     android: {
       ...base.android,
       package: 'app.splitpro.thebox',
+      // Each TheBox build counts up, so Android (and Obtainium) install it as an update.
+      versionCode: Number(process.env.ANDROID_VERSION_CODE) || base.android?.versionCode,
       googleServicesFile: undefined,
       intentFilters: [],
     },
