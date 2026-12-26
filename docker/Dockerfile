@@ -22,7 +22,7 @@ COPY . .
 RUN pnpm generate
 RUN pnpm build
 # TheBox fork: one-time import from a self-hosted SplitPro database (see src/scripts/import-selfhosted.ts)
-RUN npx -y esbuild@0.19.12 src/scripts/import-selfhosted.ts --bundle --platform=node --target=node24 \
+RUN node node_modules/.pnpm/esbuild@0.19.12/node_modules/esbuild/bin/esbuild src/scripts/import-selfhosted.ts --bundle --platform=node --target=node24 \
     --format=cjs --external:@prisma/client --outfile=scripts/import-selfhosted.js
 
 FROM node:24.24.0-alpine AS release
