@@ -21,6 +21,9 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm generate
 RUN pnpm build
+# TheBox fork: one-time import from a self-hosted SplitPro database (see src/scripts/import-selfhosted.ts)
+RUN npx -y esbuild@0.19.12 src/scripts/import-selfhosted.ts --bundle --platform=node --target=node24 \
+    --format=cjs --external:@prisma/client --outfile=scripts/import-selfhosted.js
 
 FROM node:24.24.0-alpine AS release
 WORKDIR /app
@@ -37,6 +40,7 @@ COPY --from=base /app/pnpm-lock.yaml .
 COPY --from=base  /app/.next/standalone ./
 COPY --from=base  /app/.next/static ./.next/static
 COPY --from=base  /app/public ./public
+COPY --from=base  /app/scripts/import-selfhosted.js ./scripts/import-selfhosted.js
 
 COPY --from=base  /app/prisma/schema.prisma ./prisma/schema.prisma
 COPY --from=base  /app/prisma/migrations ./prisma/migrations
