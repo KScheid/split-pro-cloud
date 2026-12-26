@@ -50,6 +50,9 @@ COPY --from=base  /app/node_modules/@prisma ./node_modules/@prisma
 # own (its dependencies live elsewhere in the store), and `pnpx prisma` would fetch the latest.
 RUN npm i -g prisma@5.22.0
 
+# TheBox fork: fail the build if the import script can't load Prisma from where it sits
+RUN cd scripts && node -e "require('@prisma/client').PrismaClient" && ls -la /app/node_modules/@prisma /app/node_modules/.prisma 2>&1 | head -20
+
 # set this so it throws error where starting server
 ENV SKIP_ENV_VALIDATION="false"
 
