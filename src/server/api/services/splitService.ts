@@ -22,6 +22,7 @@ import { toFixedNumber, toInteger } from '~/utils/numbers';
 import { InvalidExpenseError, assertGroupSettlement } from '~/utils/splits';
 import { captureSettlementAllocations, restoreSettlementAllocations } from './balanceProjection';
 import { runBalanceTransaction } from './balanceTransaction';
+import { resimplifyGroups } from './simplifyDebts';
 import { assertGroupNotArchived } from './groupArchiveGuard';
 import {
   sendExpensePushNotification,
@@ -241,6 +242,7 @@ const updateBalances = async (
       }),
     ),
   );
+  await resimplifyGroups(tx, [groupId]);
 };
 
 /**

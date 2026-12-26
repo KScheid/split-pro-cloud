@@ -418,7 +418,9 @@
     "archive_confirm_title": "Archive this group?",
     "archive_confirm": "Archived groups are hidden from your list. You can unarchive them anytime. Balances don't change.",
     "cannot_archive": "Can't archive the group until everyone settles up the balance",
-    "archived_notice": "This group is archived. Unarchive it to add or change expenses."
+    "archived_notice": "This group is archived. Unarchive it to add or change expenses.",
+    "simplify_debts": "Simplify debts",
+    "simplify_debts_hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same."
   },
   "import": {
     "error": "Error importing file",

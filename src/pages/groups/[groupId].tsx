@@ -49,6 +49,7 @@ import { toast } from 'sonner';
 import GroupMyBalance from '~/components/group/GroupMyBalance';
 import { GroupSettleUp } from '~/components/group/GroupSettleUp';
 import { GroupDefaultSplit } from '~/components/group/GroupDefaultSplit';
+import { GroupSimplifyDebts } from '~/components/group/GroupSimplifyDebts';
 import { GroupRecurringRules } from '~/components/Expense/RecurringRule';
 import { RepeatIcon } from '~/components/Expense/RepeatIcon';
 import { useTranslation } from 'react-i18next';
@@ -214,6 +215,9 @@ const BalancePage: NextPageWithUser<{
               </div>
               {groupDetailQuery.data && !isArchived ? (
                 <GroupDefaultSplit group={groupDetailQuery.data} />
+              ) : null}
+              {groupDetailQuery.data && !isArchived ? (
+                <GroupSimplifyDebts group={groupDetailQuery.data} />
               ) : null}
               <GroupRecurringRules groupId={groupId} archived={isArchived} />
               {groupDetailQuery?.data?.createdAt && (

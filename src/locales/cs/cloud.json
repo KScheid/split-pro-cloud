@@ -124,7 +124,9 @@
     "set_default_split": "Nastavit výchozí rozdělení",
     "share_count": "{count, plural, one {# podíl} few {# podíly} many {# podílu} other {# podílů}}",
     "unarchive": "Zrušit archivaci",
-    "unarchive_group": "Zrušit archivaci skupiny"
+    "unarchive_group": "Zrušit archivaci skupiny",
+    "simplify_debts": "Simplify debts",
+    "simplify_debts_hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same."
   },
   "groups": {
     "change_picture": "Změnit obrázek",

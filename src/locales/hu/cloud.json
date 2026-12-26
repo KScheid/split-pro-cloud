@@ -124,7 +124,9 @@
     "set_default_split": "Alapértelmezett felosztás beállítása",
     "share_count": "{count, plural, one {# rész} other {# rész}}",
     "unarchive": "Archiválás visszavonása",
-    "unarchive_group": "Csoport archiválásának visszavonása"
+    "unarchive_group": "Csoport archiválásának visszavonása",
+    "simplify_debts": "Simplify debts",
+    "simplify_debts_hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same."
   },
   "groups": {
     "change_picture": "Kép módosítása",

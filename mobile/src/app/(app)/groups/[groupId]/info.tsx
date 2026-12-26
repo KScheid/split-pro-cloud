@@ -7,6 +7,7 @@ import { getPersonName, useCurrentUser } from '@/components/expense';
 import { DefaultSplitSection } from '@/components/group/DefaultSplitSummary';
 import { GroupAppearance } from '@/components/group/GroupAppearance';
 import { GroupRecurringRules } from '@/components/group/GroupRecurringRules';
+import { SimplifyDebtsSection } from '@/components/group/SimplifyDebtsSection';
 import { useGroupDetails, useGroupIdParam } from '@/components/group/useGroupDetails';
 import { useGroupExit } from '@/components/group/useGroupExit';
 import {
@@ -122,6 +123,8 @@ const GroupInfo = () => {
 
       {/* An archived group is read-only */}
       {exit.isArchived ? null : <DefaultSplitSection group={group} />}
+
+      {exit.isArchived ? null : <SimplifyDebtsSection group={group} />}
 
       <GroupRecurringRules groupId={groupId} archived={exit.isArchived} />
 

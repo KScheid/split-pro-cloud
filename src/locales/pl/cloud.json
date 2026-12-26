@@ -124,7 +124,9 @@
     "set_default_split": "Ustaw domyślny podział",
     "share_count": "{count, plural, one {# udział} few {# udziały} many {# udziałów} other {# udziału}}",
     "unarchive": "Przywróć z archiwum",
-    "unarchive_group": "Przywróć grupę z archiwum"
+    "unarchive_group": "Przywróć grupę z archiwum",
+    "simplify_debts": "Simplify debts",
+    "simplify_debts_hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same."
   },
   "groups": {
     "change_picture": "Zmień zdjęcie",

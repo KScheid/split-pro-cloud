@@ -1,6 +1,8 @@
 import { Prisma } from '@prisma/client';
 import { TRPCError } from '@trpc/server';
 
+import { resimplifyGroups } from './simplifyDebts';
+
 type TransactionClient = Prisma.TransactionClient;
 
 export const UNRESTORABLE_SETTLEMENT_MESSAGE =
@@ -86,6 +88,10 @@ export const captureSettlementAllocations = async (
         data: { amount: 0 },
       }),
     ),
+  );
+  await resimplifyGroups(
+    tx,
+    groupBalances.map((balance) => balance.groupId),
   );
 };
 
@@ -183,4 +189,5 @@ export const restoreSettlementAllocations = async (
     ),
   );
   await tx.settlementAllocation.deleteMany({ where: { settlementExpenseId } });
+  await resimplifyGroups(tx, groupIds);
 };

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getGroupTotalsWhere } from '~/utils/balances';
 import { getSpending, spendingInput } from '../services/spending';
 import { getGroupStats, getStatsExpenses, statsExpensesInput, statsInput } from '../services/stats';
+import { setGroupSimplifyDebts } from '~/server/api/services/simplifyDebts';
 import { createTRPCRouter, groupProcedure, protectedProcedure } from '~/server/api/trpc';
 import { db } from '~/server/db';
 import { liveLookup, matchArt } from '~/server/groupArt';
@@ -442,6 +443,17 @@ export const groupRouter = createTRPCRouter({
       });
       return left;
     }),
+
+  /** TheBox fork: turns "Simplify debts" on or off; balances are recomputed straight away. */
+  setSimplifyDebts: groupProcedure
+    .input(z.object({ simplifyDebts: z.boolean() }))
+    .mutation(async ({ input }) =>
+      runBalanceTransaction(async (tx) => {
+        await assertGroupNotArchived(tx, input.groupId);
+        await setGroupSimplifyDebts(tx, input.groupId, input.simplifyDebts);
+        return { simplifyDebts: input.simplifyDebts };
+      }),
+    ),
 
   /** Hides the group from everyone's lists and makes it read-only, once it's settled. */
   archive: groupProcedure

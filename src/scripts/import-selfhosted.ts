@@ -14,6 +14,7 @@
  *
  * Not copied: receipt photos, profile pictures, push subscriptions, API keys, bank data, recurring
  * rules (their past expenses are copied as normal expenses; set the rule up again in the app).
+ * Groups keep their "Simplify debts" setting.
  * Currency-conversion expenses are copied as exact splits with the same amounts.
  *
  * Refuses to write if this app's database already has expenses, so it can't run twice by mistake.
@@ -22,6 +23,7 @@ import { Prisma, PrismaClient, SplitType } from '@prisma/client';
 
 import { insertExpense } from '~/server/api/services/splitService';
 import { runBalanceTransaction } from '~/server/api/services/balanceTransaction';
+import { setGroupSimplifyDebts, simplifyNets } from '~/server/api/services/simplifyDebts';
 import { db } from '~/server/db';
 import { CATEGORIES } from '~/lib/categories';
 
@@ -40,6 +42,7 @@ type OldGroup = {
   defaultCurrency: string | null;
   createdAt: Date;
   archivedAt: Date | null;
+  simplifyDebts: boolean;
 };
 type OldExpense = {
   id: string;
@@ -127,7 +130,7 @@ const main = async () => {
       WHERE e."deletedAt" IS NULL ORDER BY n."createdAt"`,
   );
   const groups = await q<OldGroup>(
-    `SELECT id, "publicId", name, "userId", "defaultCurrency", "createdAt", "archivedAt" FROM "Group"`,
+    `SELECT id, "publicId", name, "userId", "defaultCurrency", "createdAt", "archivedAt", "simplifyDebts" FROM "Group"`,
   );
   const groupUsers = await q<{ groupId: number; userId: number }>(
     `SELECT "groupId", "userId" FROM "GroupUser"`,
@@ -330,6 +333,15 @@ const main = async () => {
   }
   log(`Comments: ${noteRows.length}`);
 
+  // Simplify debts, where the old group did
+  const simplified = groups.filter((g) => g.simplifyDebts);
+  for (const group of simplified) {
+    await runBalanceTransaction((tx) => setGroupSimplifyDebts(tx, groupMap.get(group.id)!, true));
+  }
+  if (simplified.length) {
+    log(`Simplify debts on: ${simplified.map((g) => g.name).join(', ')}`);
+  }
+
   // Archive groups that were archived, and mark deleted accounts
   for (const group of groups.filter((g) => g.archivedAt)) {
     await db.group.update({
@@ -341,38 +353,86 @@ const main = async () => {
     await db.user.update({ where: { id: mapUser(user.id) }, data: { deletedAt: user.deletedAt } });
   }
 
-  // Check: every person-to-person balance per currency matches the old database
-  const oldBalances = await q<OldBalance>(
-    `SELECT e."paidBy" AS "userId", ep."userId" AS "friendId", e.currency, SUM(-ep.amount) AS amount
+  // Check: every balance matches what the old app shows. It shows a group's own balances, or,
+  // with "Simplify debts", the fewest payments for the group; expenses outside groups as they are.
+  const oldRows = await q<OldBalance & { groupId: number | null }>(
+    `SELECT e."groupId", e."paidBy" AS "userId", ep."userId" AS "friendId", e.currency, SUM(-ep.amount) AS amount
        FROM "ExpenseParticipant" ep JOIN "Expense" e ON e.id = ep."expenseId"
       WHERE e."deletedAt" IS NULL AND ep."userId" <> e."paidBy"
-      GROUP BY e."paidBy", ep."userId", e.currency`,
+      GROUP BY e."groupId", e."paidBy", ep."userId", e.currency`,
   );
+  const simplifiedOld = new Set(groups.filter((g) => g.simplifyDebts).map((g) => g.id));
   const expected = new Map<string, number>();
   const add = (a: number, b: number, currency: string, amount: number) => {
     const key = `${a}:${b}:${currency}`;
     expected.set(key, (expected.get(key) ?? 0) + amount);
   };
-  for (const row of oldBalances) {
+  const nets = new Map<string, Map<number, number>>();
+  for (const row of oldRows) {
     const payer = mapUser(row.userId);
     const debtor = mapUser(row.friendId);
     const amount = Number(row.amount);
+    if (null !== row.groupId && simplifiedOld.has(row.groupId)) {
+      const key = `${row.groupId}:${row.currency}`;
+      const net = nets.get(key) ?? new Map<number, number>();
+      net.set(payer, (net.get(payer) ?? 0) + amount);
+      net.set(debtor, (net.get(debtor) ?? 0) - amount);
+      nets.set(key, net);
+      continue;
+    }
     add(payer, debtor, row.currency, amount);
     add(debtor, payer, row.currency, -amount);
+  }
+  for (const [key, net] of nets) {
+    const currency = key.slice(key.indexOf(':') + 1);
+    for (const [creditor, debtor, amount] of simplifyNets(net)) {
+      add(creditor, debtor, currency, amount);
+      add(debtor, creditor, currency, -amount);
+    }
   }
   const newBalances = await db.balance.findMany();
   const actual = new Map(
     newBalances.map((b) => [`${b.userId}:${b.friendId}:${b.currency}`, b.amount]),
   );
   const keys = new Set([...expected.keys(), ...actual.keys()]);
+  const names = new Map(
+    (await db.user.findMany({ where: { id: { in: [...userMap.values()] } } })).map((u) => [
+      u.id,
+      u.name ?? u.email ?? `user ${u.id}`,
+    ]),
+  );
   const mismatches = [...keys].filter((key) => (expected.get(key) ?? 0) !== (actual.get(key) ?? 0));
+  const describe = (key: string, amount: number) => {
+    const [a, b, currency] = key.split(':');
+    const owed = names.get(Number(a));
+    const owes = names.get(Number(b));
+    return `${owes} owes ${owed} ${(amount / 100).toFixed(2)} ${currency}`;
+  };
   if (mismatches.length) {
-    log(`\nBALANCE CHECK: ${mismatches.length} differences (new user ids, cents):`);
-    mismatches.slice(0, 50).forEach((key) => {
-      log(`  ${key}: expected ${expected.get(key) ?? 0}, got ${actual.get(key) ?? 0}`);
-    });
+    log(`\nBALANCE CHECK: ${mismatches.length / 2} differences:`);
+    mismatches
+      .filter((key) => 0 < (expected.get(key) ?? 0) || 0 < (actual.get(key) ?? 0))
+      .slice(0, 50)
+      .forEach((key) => {
+        log(
+          `  old app: ${describe(key, expected.get(key) ?? 0)}; new app: ${describe(key, actual.get(key) ?? 0)}`,
+        );
+      });
   } else {
-    log(`\nBalance check: all ${keys.size} balances match the old database.`);
+    log(`\nBalance check: every balance matches what the old app shows.`);
+  }
+  log('\nBalances now (compare with the old app):');
+  [...actual]
+    .filter(([, amount]) => 0 < amount)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .forEach(([key, amount]) => log(`  ${describe(key, amount)}`));
+
+  const future = expenses.filter((e) => e.expenseDate > new Date()).length;
+  if (future) {
+    log(
+      `\nNote: ${future} expenses are dated in the future. The old app leaves them out of balances ` +
+        'until their date; the new app counts them now.',
+    );
   }
 
   await old.$disconnect();

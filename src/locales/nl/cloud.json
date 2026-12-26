@@ -123,7 +123,9 @@
     "set_default_split": "Standaardsplitsing instellen",
     "share_count": "{count, plural, one {# aandeel} other {# aandelen}}",
     "unarchive": "Uit archief halen",
-    "unarchive_group": "Groep uit archief halen"
+    "unarchive_group": "Groep uit archief halen",
+    "simplify_debts": "Simplify debts",
+    "simplify_debts_hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same."
   },
   "groups": {
     "change_picture": "Afbeelding wijzigen",

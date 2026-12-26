@@ -123,7 +123,9 @@
     "set_default_split": "Definir divisão padrão",
     "share_count": "{count, plural, one {# parte} other {# partes}}",
     "unarchive": "Desarquivar",
-    "unarchive_group": "Desarquivar grupo"
+    "unarchive_group": "Desarquivar grupo",
+    "simplify_debts": "Simplify debts",
+    "simplify_debts_hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same."
   },
   "groups": {
     "change_picture": "Alterar imagem",

@@ -584,5 +584,9 @@
     "email_footer": "Optional. With an email they can sign in later and see this history.",
     "add_by_name": "Add “{{name}}” without email",
     "add_by_name_hint": "Adds a friend by name only. You can add their email or payment info later from their page."
+  },
+  "simplify_debts": {
+    "title": "Simplify debts",
+    "hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same."
   }
 }

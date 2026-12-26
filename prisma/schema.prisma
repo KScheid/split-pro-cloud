@@ -147,6 +147,8 @@ model Group {
     /// Archived groups are hidden from lists and pickers and read-only. Nothing in them is erased.
     archivedAt       DateTime?
     archivedById     Int?
+    /// TheBox fork: show the fewest payments inside this group (balances are stored simplified)
+    simplifyDebts    Boolean        @default(false)
     createdBy        User           @relation("GroupCreatedBy", fields: [userId], references: [id], onDelete: Cascade)
     defaultSplitBy   User?          @relation("GroupDefaultSplitBy", fields: [defaultSplitById], references: [id], onDelete: SetNull)
     archivedBy       User?          @relation("GroupArchivedBy", fields: [archivedById], references: [id], onDelete: SetNull)
@@ -171,6 +173,8 @@ model GroupBalance {
     userId    Int
     firendId  Int
     amount    Int
+    /// TheBox fork: how much of `amount` comes from simplifying debts (0 when the group doesn't)
+    simplifyAdjustment Int @default(0)
     updatedAt DateTime @updatedAt
     group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
     user      User     @relation(name: "GroupUserBalance", fields: [userId], references: [id], onDelete: Cascade)

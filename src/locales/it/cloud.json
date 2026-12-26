@@ -123,7 +123,9 @@
     "set_default_split": "Imposta divisione predefinita",
     "share_count": "{count, plural, one {# condivisione} other {# condivisioni}}",
     "unarchive": "Estrai dall'archivio",
-    "unarchive_group": "Estrai gruppo dall'archivio"
+    "unarchive_group": "Estrai gruppo dall'archivio",
+    "simplify_debts": "Simplify debts",
+    "simplify_debts_hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same."
   },
   "groups": {
     "change_picture": "Cambia immagine",
