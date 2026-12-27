@@ -9,6 +9,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '../ui/form';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
+import {
+  type HandleValues,
+  PaymentHandleFields,
+  fromHandleValues,
+  handleValuesEqual,
+  toHandleValues,
+} from '../Friend/PaymentHandleFields';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
@@ -31,6 +38,11 @@ export const UpdateDetails: React.FC<{ defaultName: string }> = ({ defaultName }
   const { t } = useTranslation();
   const updateDetailsMutation = api.user.updateUserDetail.useMutation();
   const passwordQuery = api.user.hasPassword.useQuery();
+  // TheBox fork: own Venmo / PayPal / Zelle. Null until edited, so the saved values show once loaded.
+  const paymentQuery = api.user.getMyPaymentInfo.useQuery();
+  const [editedHandles, setEditedHandles] = useState<HandleValues | null>(null);
+  const savedHandles = toHandleValues(paymentQuery.data);
+  const handles = editedHandles ?? savedHandles;
   const setPasswordMutation = api.user.setPassword.useMutation();
   const [updateDetailsOpen, setUpdateDetailsOpen] = useState(false);
 
@@ -46,7 +58,15 @@ export const UpdateDetails: React.FC<{ defaultName: string }> = ({ defaultName }
 
   async function onGroupSubmit(values: z.infer<typeof detailsSchema>) {
     try {
-      await updateDetailsMutation.mutateAsync({ name: values.name });
+      const handlesDirty = !!editedHandles && !handleValuesEqual(editedHandles, savedHandles);
+      await updateDetailsMutation.mutateAsync({
+        name: values.name,
+        ...(handlesDirty ? fromHandleValues(handles) : {}),
+      });
+      if (handlesDirty) {
+        setEditedHandles(null);
+        utils.user.getMyPaymentInfo.invalidate().catch(console.error);
+      }
       if (values.password) {
         try {
           await setPasswordMutation.mutateAsync({ password: values.password });
@@ -107,6 +127,13 @@ export const UpdateDetails: React.FC<{ defaultName: string }> = ({ defaultName }
               )}
             />
           </form>
+          <div className="mt-6">
+            <PaymentHandleFields
+              values={handles}
+              onChange={setEditedHandles}
+              hint={t('payment.profile_hint')}
+            />
+          </div>
           <div className="mt-6">
             <FormField
               control={detailForm.control}

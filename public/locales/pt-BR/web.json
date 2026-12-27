@@ -306,6 +306,16 @@
     "remove": "Remover amigo",
     "you_lent": "Você emprestou"
   },
+  "friend_edit": {
+    "add_by_name": "Add “{name}” without email",
+    "add_by_name_failed": "Couldn't add the friend",
+    "add_by_name_hint": "Adds a friend by name only. You can add their email or payment info later from their page.",
+    "email_hint": "With an email they can sign in later and see this history. Once they do, they edit their own details.",
+    "email_placeholder": "Email (optional)",
+    "failed": "Couldn't update the friend",
+    "saved": "Friend updated",
+    "title": "Edit friend"
+  },
   "group": {
     "actions": "Ações",
     "add_members": "Adicionar membros",
@@ -411,6 +421,15 @@
     "subscribe": "Inscrever-se",
     "subscribe_failed": "Não foi possível inscrever-se nas notificações",
     "unsubscribe_failed": "Erro ao desinscrever-se das notificações"
+  },
+  "payment": {
+    "copied": "Copied",
+    "copy_failed": "Couldn't copy",
+    "paypal_placeholder": "PayPal.Me username",
+    "profile_hint": "Friends see these on your page so they can pay you.",
+    "title": "Pay with",
+    "venmo_placeholder": "Venmo username",
+    "zelle_placeholder": "Zelle phone or email"
   },
   "recurrence": {
     "dont_repeat": "Não repetir",

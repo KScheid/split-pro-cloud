@@ -621,5 +621,24 @@
     "list_failed": "Couldn’t load these expenses.",
     "try_again": "Try again",
     "list_truncated": "Showing the newest 300."
+  },
+  "payment": {
+    "title": "Pay with",
+    "venmo_placeholder": "Venmo username",
+    "paypal_placeholder": "PayPal.Me username",
+    "zelle_placeholder": "Zelle phone or email",
+    "profile_hint": "Friends see these on your page so they can pay you.",
+    "copied": "Copied",
+    "copy_failed": "Couldn't copy"
+  },
+  "friend_edit": {
+    "title": "Edit friend",
+    "saved": "Friend updated",
+    "failed": "Couldn't update the friend",
+    "email_placeholder": "Email (optional)",
+    "email_hint": "With an email they can sign in later and see this history. Once they do, they edit their own details.",
+    "add_by_name": "Add “{name}” without email",
+    "add_by_name_hint": "Adds a friend by name only. You can add their email or payment info later from their page.",
+    "add_by_name_failed": "Couldn't add the friend"
   }
 }
