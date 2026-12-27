@@ -33,7 +33,14 @@
     "sign_out_confirm": "Yakin ingin keluar?",
     "support": "Dukungan",
     "terms": "Ketentuan layanan",
-    "version": "Versi {{version}}"
+    "version": "Versi {{version}}",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_hint": "Set a password to sign in without an email code.",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it.",
+    "password_too_short": "Use at least 8 characters.",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed",
+    "password_label": "Password"
   },
   "activity": {
     "deleted": "<b>{{name}}</b> menghapus pengeluaran <s>{{expense}}</s>",
@@ -74,7 +81,12 @@
     "use_another_email": "Gunakan email lain",
     "verify": "Verifikasi",
     "verifying": "Memverifikasi...",
-    "code_label": "Kode"
+    "code_label": "Kode",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
+    "use_password_instead": "Sign in with a password",
+    "use_code_instead": "Email me a code instead",
+    "password_missing": "Enter your password."
   },
   "balances": {
     "empty_description": "Tambahkan pengeluaran dengan teman untuk mulai mencatat siapa berutang kepada siapa.",

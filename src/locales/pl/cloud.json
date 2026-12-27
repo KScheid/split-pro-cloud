@@ -46,7 +46,12 @@
     "account_deleted": "Twoje konto zostało usunięte.",
     "code_invalid": "Ten kod jest nieprawidłowy lub wygasł. Poproś o nowy.",
     "otp_sent": "Wysłaliśmy e-mail z kodem. Sprawdź skrzynkę odbiorczą",
-    "rate_limited": "Zbyt wiele prób. Spróbuj ponownie za {count, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}."
+    "rate_limited": "Zbyt wiele prób. Spróbuj ponownie za {count, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}.",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
+    "use_password_instead": "Sign in with a password",
+    "use_code_instead": "Email me a code instead",
+    "password_invalid": "Wrong email or password."
   },
   "delete_account": {
     "balances_footer": "Te salda pozostaną u Twoich znajomych. Może najpierw warto się rozliczyć.",
@@ -224,7 +229,13 @@
     "settlements": "Rozliczenia"
   },
   "account": {
-    "api_access": "API i AI"
+    "api_access": "API i AI",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_hint": "Set a password to sign in without an email code.",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it.",
+    "password_too_short": "Use at least 8 characters.",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed"
   },
   "api_access": {
     "title": "API i AI",

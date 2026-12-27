@@ -46,7 +46,12 @@
     "account_deleted": "Je account is verwijderd.",
     "code_invalid": "Die code is ongeldig of verlopen. Vraag een nieuwe aan.",
     "otp_sent": "We hebben je een e-mail met de code gestuurd. Bekijk je inbox",
-    "rate_limited": "Te veel pogingen, probeer het over {count, plural, one {# minuut} other {# minuten}} opnieuw."
+    "rate_limited": "Te veel pogingen, probeer het over {count, plural, one {# minuut} other {# minuten}} opnieuw.",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
+    "use_password_instead": "Sign in with a password",
+    "use_code_instead": "Email me a code instead",
+    "password_invalid": "Wrong email or password."
   },
   "delete_account": {
     "balances_footer": "Deze blijven bij je vrienden staan. Misschien wil je eerst vereffenen.",
@@ -221,7 +226,13 @@
     "settlements": "Verrekeningen"
   },
   "account": {
-    "api_access": "API & AI"
+    "api_access": "API & AI",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_hint": "Set a password to sign in without an email code.",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it.",
+    "password_too_short": "Use at least 8 characters.",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed"
   },
   "api_access": {
     "title": "API & AI",

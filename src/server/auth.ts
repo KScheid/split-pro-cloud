@@ -40,8 +40,9 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export const EMAIL_AUTH_LIMITS = {
-  sendPerEmail15m: { name: 'email-send:email:15m', limit: 2, windowSeconds: 15 * MINUTE },
-  sendPerEmailDay: { name: 'email-send:email:1d', limit: 5, windowSeconds: DAY },
+  // TheBox fork: one household, not the public splitpro.app, so a few more codes per address
+  sendPerEmail15m: { name: 'email-send:email:15m', limit: 6, windowSeconds: 15 * MINUTE },
+  sendPerEmailDay: { name: 'email-send:email:1d', limit: 30, windowSeconds: DAY },
   sendPerIpHour: { name: 'email-send:ip:1h', limit: 5, windowSeconds: HOUR },
   sendPerIpDay: { name: 'email-send:ip:1d', limit: 15, windowSeconds: DAY },
   sendPerSubnetDay: { name: 'email-send:subnet:1d', limit: 20, windowSeconds: DAY },
@@ -56,7 +57,7 @@ export const EMAIL_AUTH_LIMITS = {
     limit: 5,
     windowSeconds: EMAIL_TOKEN_MAX_AGE_SECONDS,
   },
-  verifyPerIpHour: { name: 'email-verify:ip:1h', limit: 10, windowSeconds: HOUR },
+  verifyPerIpHour: { name: 'email-verify:ip:1h', limit: 30, windowSeconds: HOUR },
 } satisfies Record<string, RateLimitRule>;
 
 export async function deleteVerificationTokens(identifier: string) {
@@ -310,7 +311,11 @@ export const buildSession = (session: DefaultSession, user: User): Session => ({
  *
  * @see https://next-auth.js.org/configuration/options
  */
+/** TheBox fork: web sign-ins last 180 days (sliding, like the app's), not next-auth's 30. */
+export const WEB_SESSION_MAX_AGE_SECONDS = 180 * DAY;
+
 export const authOptions: NextAuthOptions = {
+  session: { maxAge: WEB_SESSION_MAX_AGE_SECONDS },
   pages: {
     signIn: '/auth/signin',
     verifyRequest: '/auth/verify-request',

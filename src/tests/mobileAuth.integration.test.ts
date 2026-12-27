@@ -5,7 +5,8 @@ import { type NextApiRequest, type NextApiResponse } from 'next';
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
 const DAY_MS = 24 * 60 * 60_000;
-const WEB_SESSION_MAX_AGE_MS = 30 * DAY_MS;
+// TheBox fork: web sessions last 180 days (src/server/auth.ts)
+const WEB_SESSION_MAX_AGE_MS = 180 * DAY_MS;
 
 const setup = async () => {
   assert.match(new URL(databaseUrl!).pathname, /test/i, 'Refusing to clean a non-test database');
@@ -123,7 +124,7 @@ void test(
   { skip: !databaseUrl },
   async () => {
     const { db, env } = await setup();
-    const { checkEmailSend } = await import('~/server/auth');
+    const { EMAIL_AUTH_LIMITS, checkEmailSend } = await import('~/server/auth');
     const { default: mobile } = await import('~/pages/api/mobile/auth/email');
     const original = { ...env };
     const originalFetch = globalThis.fetch;
@@ -163,6 +164,11 @@ void test(
       assert.equal((await web(disposable))?.error, 'SignupUnavailable');
       assert.equal(await web(email), undefined);
       assert.equal(await web(email), undefined);
+      // TheBox fork allows more codes per address; use up the rest of them
+      await db.rateLimit.update({
+        where: { key: `email-send:email:15m:${email}` },
+        data: { count: EMAIL_AUTH_LIMITS.sendPerEmail15m.limit },
+      });
       assert.equal((await send('okhttp/4.12', email, '192.0.2.2')).status, 429);
       assert.equal((await web('another@yahoo.com'))?.error, 'RateLimited');
       const count = async (key: string) =>

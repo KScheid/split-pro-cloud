@@ -46,7 +46,12 @@
     "account_deleted": "Ton compte a été supprimé.",
     "code_invalid": "Ce code est invalide ou a expiré. Demandes-en un nouveau.",
     "otp_sent": "Nous t’avons envoyé un e-mail avec le code. Vérifie ta boîte de réception",
-    "rate_limited": "Trop de tentatives, réessaie dans {count, plural, one {# minute} other {# minutes}}."
+    "rate_limited": "Trop de tentatives, réessaie dans {count, plural, one {# minute} other {# minutes}}.",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
+    "use_password_instead": "Sign in with a password",
+    "use_code_instead": "Email me a code instead",
+    "password_invalid": "Wrong email or password."
   },
   "delete_account": {
     "balances_footer": "Ces soldes restent chez tes potes. Tu peux rembourser avant.",
@@ -221,7 +226,13 @@
     "settlements": "Remboursements"
   },
   "account": {
-    "api_access": "API et IA"
+    "api_access": "API et IA",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_hint": "Set a password to sign in without an email code.",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it.",
+    "password_too_short": "Use at least 8 characters.",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed"
   },
   "api_access": {
     "title": "API et IA",

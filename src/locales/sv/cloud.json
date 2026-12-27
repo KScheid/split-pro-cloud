@@ -46,7 +46,12 @@
     "account_deleted": "Ditt konto har raderats.",
     "code_invalid": "Koden är ogiltig eller har gått ut. Begär en ny.",
     "otp_sent": "Vi har skickat ett mejl med koden. Kolla din inkorg",
-    "rate_limited": "För många försök, försök igen om {count, plural, one {# minut} other {# minuter}}."
+    "rate_limited": "För många försök, försök igen om {count, plural, one {# minut} other {# minuter}}.",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
+    "use_password_instead": "Sign in with a password",
+    "use_code_instead": "Email me a code instead",
+    "password_invalid": "Wrong email or password."
   },
   "delete_account": {
     "balances_footer": "De här finns kvar hos dina vänner. Du kanske vill göra kvitt först.",
@@ -221,7 +226,13 @@
     "settlements": "Kvittningar"
   },
   "account": {
-    "api_access": "API och AI"
+    "api_access": "API och AI",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_hint": "Set a password to sign in without an email code.",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it.",
+    "password_too_short": "Use at least 8 characters.",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed"
   },
   "api_access": {
     "title": "API och AI",

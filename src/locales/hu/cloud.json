@@ -46,7 +46,12 @@
     "account_deleted": "A fiókodat töröltük.",
     "code_invalid": "A kód érvénytelen vagy lejárt. Kérj újat.",
     "otp_sent": "Elküldtük e-mailben a kódot. Nézd meg a beérkező leveleidet",
-    "rate_limited": "Túl sok próbálkozás, próbáld újra {count, plural, one {# perc} other {# perc}} múlva."
+    "rate_limited": "Túl sok próbálkozás, próbáld újra {count, plural, one {# perc} other {# perc}} múlva.",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
+    "use_password_instead": "Sign in with a password",
+    "use_code_instead": "Email me a code instead",
+    "password_invalid": "Wrong email or password."
   },
   "delete_account": {
     "balances_footer": "Ezek a barátaidnál maradnak. Érdemes lehet előbb kiegyenlíteni.",
@@ -224,7 +229,13 @@
     "settlements": "Kiegyenlítések"
   },
   "account": {
-    "api_access": "API és MI"
+    "api_access": "API és MI",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_hint": "Set a password to sign in without an email code.",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it.",
+    "password_too_short": "Use at least 8 characters.",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed"
   },
   "api_access": {
     "title": "API és MI",

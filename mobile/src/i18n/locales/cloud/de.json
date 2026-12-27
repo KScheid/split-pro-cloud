@@ -33,7 +33,14 @@
     "sign_out_confirm": "Möchtest du dich wirklich abmelden?",
     "support": "Support",
     "terms": "Nutzungsbedingungen",
-    "version": "Version {{version}}"
+    "version": "Version {{version}}",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_hint": "Set a password to sign in without an email code.",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it.",
+    "password_too_short": "Use at least 8 characters.",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed",
+    "password_label": "Password"
   },
   "activity": {
     "deleted": "<b>{{name}}</b> hat die Ausgabe <s>{{expense}}</s> gelöscht",
@@ -76,7 +83,12 @@
     "use_another_email": "Andere E-Mail verwenden",
     "verify": "Bestätigen",
     "verifying": "Wird bestätigt...",
-    "code_label": "Code"
+    "code_label": "Code",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
+    "use_password_instead": "Sign in with a password",
+    "use_code_instead": "Email me a code instead",
+    "password_missing": "Enter your password."
   },
   "balances": {
     "empty_description": "Füge eine Ausgabe mit einem Freund hinzu, um festzuhalten, wer wem was schuldet.",

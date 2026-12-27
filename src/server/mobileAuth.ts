@@ -159,7 +159,7 @@ const toSession = (user: DbUser, expires: Date) =>
 /**
  * Native app sessions are ordinary Session rows, sent as a bearer token instead of a cookie.
  */
-const createMobileSession = async (userId: number): Promise<MobileSignInResult> => {
+export const createMobileSession = async (userId: number): Promise<MobileSignInResult> => {
   const sessionToken = generateOpaqueToken();
   const expires = fromNow(MOBILE_SESSION_MAX_AGE_SECONDS);
 

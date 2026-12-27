@@ -9,7 +9,13 @@ import { z } from 'zod';
 
 import { ServerAddress } from '@/components/ServerAddress';
 import { Button, Input, Screen, Spinner, Text, toast } from '@/components/ui';
-import { AuthApiError, type SignInResult, getAuthProviders, sendEmailCode } from '@/lib/authApi';
+import {
+  AuthApiError,
+  type SignInResult,
+  getAuthProviders,
+  sendEmailCode,
+  signInWithPassword,
+} from '@/lib/authApi';
 import { isAppleSignInAvailable, signInWithApple, signInWithGoogle } from '@/lib/socialAuth';
 import { useAuthStore } from '@/store/authStore';
 import { googleMark, useSignInTheme } from '@/theme/signIn';
@@ -99,6 +105,9 @@ const SignIn = () => {
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  // TheBox fork: email + password instead of a code
+  const [usePassword, setUsePassword] = useState(false);
+  const [password, setPassword] = useState('');
   const [socialPending, setSocialPending] = useState<SocialProvider | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
   // null until the server answers: show every option rather than none if it can't be reached
@@ -131,6 +140,36 @@ const SignIn = () => {
     try {
       await sendEmailCode(parsed.data);
       router.push({ pathname: '/verify', params: { email: parsed.data } });
+    } catch (error) {
+      setEmailError(errorMessage(error, t('common.something_went_wrong')));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const onPasswordSignIn = async () => {
+    if (busy) {
+      return;
+    }
+
+    const parsed = emailSchema.safeParse(email);
+
+    if (!parsed.success) {
+      setEmailError(t('auth.invalid_email'));
+      return;
+    }
+
+    if (!password) {
+      setEmailError(t('auth.password_missing'));
+      return;
+    }
+
+    setEmailError(null);
+    setSending(true);
+
+    try {
+      // Signing in flips the protected routes, which replaces this screen with the app
+      await signIn(await signInWithPassword(parsed.data, password));
     } catch (error) {
       setEmailError(errorMessage(error, t('common.something_went_wrong')));
     } finally {
@@ -227,19 +266,55 @@ const SignIn = () => {
                 autoCorrect={false}
                 autoComplete="email"
                 textContentType="emailAddress"
-                returnKeyType="send"
+                returnKeyType={usePassword ? 'next' : 'send'}
                 editable={!busy}
-                onSubmitEditing={onSendCode}
-                error={emailError}
+                onSubmitEditing={usePassword ? undefined : onSendCode}
+                error={usePassword ? null : emailError}
                 accessibilityLabel={t('auth.email_placeholder')}
               />
+              {usePassword ? (
+                <Input
+                  value={password}
+                  onChangeText={(value) => {
+                    setPassword(value);
+                    setEmailError(null);
+                  }}
+                  placeholder={t('auth.password_placeholder')}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="current-password"
+                  textContentType="password"
+                  returnKeyType="go"
+                  editable={!busy}
+                  onSubmitEditing={onPasswordSignIn}
+                  error={emailError}
+                  accessibilityLabel={t('auth.password_placeholder')}
+                />
+              ) : null}
               <Button
                 size="large"
                 fullWidth
-                title={sending ? t('auth.sending') : t('auth.send_code')}
+                title={
+                  usePassword
+                    ? t('auth.password_sign_in')
+                    : sending
+                      ? t('auth.sending')
+                      : t('auth.send_code')
+                }
                 loading={sending}
                 disabled={busy}
-                onPress={onSendCode}
+                onPress={usePassword ? onPasswordSignIn : onSendCode}
+              />
+              <Button
+                variant="plain"
+                fullWidth
+                title={usePassword ? t('auth.use_code_instead') : t('auth.use_password_instead')}
+                disabled={busy}
+                onPress={() => {
+                  setUsePassword(!usePassword);
+                  setEmailError(null);
+                }}
               />
             </>
           ) : null}
