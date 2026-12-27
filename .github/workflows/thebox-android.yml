@@ -35,6 +35,8 @@ jobs:
       ANDROID_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the changelog compares with the last release
 
       - uses: pnpm/action-setup@v4
 
@@ -80,6 +82,25 @@ jobs:
           APK=splitpro-thebox.apk
           cp mobile/android/app/build/outputs/apk/release/app-release.apk "$APK"
           TAG="android-v$APP_VERSION"
-          NOTES="Built from ${GITHUB_SHA::7}. Starts on $EXPO_PUBLIC_API_URL (changeable on the sign-in screen)."
+          # Changelog: the app's commits since the last Android release.
+          PREV=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
+            --jq '[.[] | select(.tag_name | startswith("android-v"))][0].tag_name // empty')
+          git fetch --tags --force -q
+          if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" >/dev/null; then
+            RANGE="$PREV..$GITHUB_SHA"
+            SINCE="since $PREV"
+          else
+            RANGE="$GITHUB_SHA"
+            SINCE="(first release: latest changes)"
+          fi
+          CHANGES=$(git log --no-merges --format='- %s (%h)' "$RANGE" -- mobile src prisma | head -n 60)
+          [ -n "$CHANGES" ] || CHANGES="- No app changes; rebuilt only."
+          {
+            echo "## Changes $SINCE"
+            echo
+            echo "$CHANGES"
+            echo
+            echo "Built from ${GITHUB_SHA::7}. Starts on $EXPO_PUBLIC_API_URL (changeable on the sign-in screen)."
+          } > notes.md
           # One release per build, so Obtainium sees each one as a new version.
-          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "Android app (TheBox) $APP_VERSION" --notes "$NOTES" --latest
+          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "Android app (TheBox) $APP_VERSION" --notes-file notes.md --latest
