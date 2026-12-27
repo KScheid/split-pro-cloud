@@ -1,113 +1,79 @@
 <p align="center" style="margin-top: 12px">
-  <a href="https://splitpro.app">
+  <a href="https://github.com/KScheid/split-pro-cloud/tree/thebox">
   <img width="100px" style="border-radius: 22%;" src="https://splitpro.app/icons/ios/512.png" alt="SplitPro logo">
   </a>
 
-  <h1 align="center">SplitPro</h1>
-  <h2 align="center">Free, open source expense splitting</h2>
+  <h1 align="center">SplitPro — TheBox Fork</h1>
+  <h2 align="center">Personal, AI-maintained self-hosted fork of splitpro.app</h2>
 
-<p align="center">
-    <a href="https://splitpro.app"><strong>Open splitpro.app »</strong></a>
-    <br />
-    <br />
+  <p align="center">
+    <a href="https://github.com/oss-apps/split-pro-cloud"><strong>Upstream (split-pro-cloud) »</strong></a>
+    ·
+    <a href="https://github.com/oss-apps/split-pro"><strong>Official self-hosted (split-pro) »</strong></a>
+    ·
+    <a href="https://splitpro.app"><strong>splitpro.app »</strong></a>
   </p>
 </p>
 
-> [!NOTE]
-> **TheBox fork.** This fork (branch `thebox`) runs splitpro.app's code on a home server, with
-> Simplify debts, friends without email, and Venmo/PayPal/Zelle handles. Server image:
-> `ghcr.io/kscheid/split-pro-cloud:latest`.
+> [!WARNING]
+> **AI-maintained fork — no human code review.**
 >
-> **Android app:** get it with Obtainium so it updates on its own:
+> All changes in this fork (branch `thebox`) are written, updated, and maintained **solely by AI** (Claude / Antigravity). The repository owner **does not review the code** and is not a software developer.
 >
-> [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/KScheid/split-pro-cloud)
->
-> Or add `https://github.com/KScheid/split-pro-cloud` as a GitHub source in Obtainium by hand.
-> Each build is its own release (`android-v1.0.N`, file `splitpro-thebox.apk`). The app starts on
-> `http://192.168.50.2:3010`; change it under "Change server" on the sign-in screen.
+> - There are **no guarantees** of correctness, security, or stability.
+> - This fork is built for **personal use on a private home network / VPN** — audit it yourself before exposing it to the public internet or storing sensitive data.
+> - If you want human-reviewed SplitPro, use the official hosted app at [splitpro.app](https://splitpro.app) or the official self-hosted repo at [oss-apps/split-pro](https://github.com/oss-apps/split-pro).
 
-> [!IMPORTANT]
-> This repository is for the hosted app at [splitpro.app](https://splitpro.app). Report issues with splitpro.app here.
->
-> To self-host SplitPro on your own server, use [oss-apps/split-pro](https://github.com/oss-apps/split-pro).
+## Android App (Obtainium)
 
-## About
+Install the self-hosted Android build (`app.splitpro.thebox`, installs alongside the Play Store app) with Obtainium so it updates automatically:
 
-[splitpro.app](https://splitpro.app) is the hosted version of SplitPro, an open source app for splitting shared expenses with friends and groups. There is no server to set up and no daily limit on expenses.
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/KScheid/split-pro-cloud)
 
-## Getting started
+Or add `https://github.com/KScheid/split-pro-cloud` as a GitHub source in Obtainium by hand.
+Each build is published as its own release (`android-v1.0.N`, asset `splitpro-thebox.apk`).
+The app starts on `http://192.168.50.2:3010`; you can change it under **"Change server"** on the sign-in screen.
 
-1. Open [splitpro.app](https://splitpro.app), or download the app from the [App Store](https://apps.apple.com/app/id6829118222) or [Google Play](https://play.google.com/store/apps/details?id=app.splitpro).
-2. Sign in with Google or email (and Sign in with Apple on iPhone).
-3. Add a friend by email or create a group, then log your first expense.
+## Server Image
 
-## Features
+Docker image built automatically from branch `thebox` via GitHub Actions:
 
-- Split expenses directly with a friend or inside a group.
-- Split methods: equal, percentage, shares, exact amounts, and adjustments.
+```text
+ghcr.io/kscheid/split-pro-cloud:latest
+```
+
+## What this fork adds over upstream
+
+This repository is a fork of [oss-apps/split-pro-cloud](https://github.com/oss-apps/split-pro-cloud) (`main`), with custom changes on branch `thebox`:
+
+- **Self-hosted server & Android builds:** GitHub Actions workflows for the Docker image (`NEXT_PUBLIC_SELF_HOSTED` disables splitpro.app analytics) and side-by-side Android APK (`SELF_HOSTED=1`, plain HTTP allowed for LAN/VPN, OTA updates/push/app links disabled).
+- **Configurable server URL on Android:** Change the backend server address on the sign-in screen and store it on the device.
+- **Simplify debts per group:** Toggle **Simplify debts** in group info on web and Android; balances remain precomputed in `GroupBalance` and `Balance` via `GroupBalance.simplifyAdjustment`.
+  - *Note:* Upstream reconcile/repair scripts (`balanceReconcile.ts`, `repair-balances.ts`) are not updated for `simplifyAdjustment` yet — avoid running `repair-balances.ts` while any group has Simplify debts enabled.
+- **Friends without email & editable friends:** Add name-only friends who don't need an email or login, and edit friends who have never signed in (`TheBoxUserExtra`).
+- **Payment handles:** Optional Venmo, PayPal, and Zelle handles on user profiles and friend pages (with deep links / share sheet on Android).
+- **One-time import from `oss-apps/split-pro`:** Bundled script (`scripts/import-selfhosted.cjs`) for migrating users, groups, friends, expenses, comments, and the `simplifyDebts` setting from self-hosted SplitPro.
+- **Email + password sign-in *(optional, PR #1)*:** See [PR #1](https://github.com/KScheid/split-pro-cloud/pull/1) for optional password login work in review.
+
+## Inherited SplitPro features
+
+Everything else comes from upstream [oss-apps/split-pro-cloud](https://github.com/oss-apps/split-pro-cloud):
+
+- Split expenses directly with a friend or inside a group (equal, percentage, shares, exact amounts, adjustments).
 - Default split per group so new expenses start prefilled.
-- 119 currencies, with balances tracked per currency.
-- Recurring expenses: daily, weekly, monthly, last day of the month, or yearly.
-- Categories, custom dates, expense search, and receipt photo uploads (up to 5 MB).
-- Group invite links, group statistics, and group archiving once settled.
-- Activity feed across all your groups and friends.
-- Push notifications on iPhone, Android, and the web when expenses change.
-- Import friends (with balances) and groups from a Splitwise JSON backup.
-- No-account quick splits with simplified payments at [splitpro.app/split](https://splitpro.app/split).
-- Export expenses with any friend as CSV, or download a JSON summary of your friends, groups, and balances.
+- 119 currencies, with balances tracked per currency as integer minor units (no floating-point rounding drift).
+- Recurring expenses (daily, weekly, monthly, last day of the month, yearly).
+- Categories, custom dates, expense search, and receipt uploads.
+- Group invite links, group statistics, and archiving once settled.
+- Activity feed, Splitwise JSON import, CSV friend export, and JSON account export.
 
-## Screenshots
+## Screenshots (upstream)
 
 ![SplitPro banner](public/og-image.png)
 
 ![Desktop balances view](public/Desktop.webp)
 
 ![Mobile balances view](public/hero.webp)
-
-## Using splitpro.app
-
-### Groups
-
-Create a group for a trip or shared home, share the invite link, and anyone who joins can add expenses. Set a default currency and default split for the group, view group totals, record settlements, and archive the group once everyone is settled up.
-
-### Friends
-
-You do not need a group to split with one person. Add a friend by email and log expenses directly. Their net balance shows up on your **Balances** page, and they see it as soon as they sign in with that email.
-
-### Apps
-
-SplitPro is available on the [App Store](https://apps.apple.com/app/id6829118222), [Google Play](https://play.google.com/store/apps/details?id=app.splitpro), and in any browser at [splitpro.app](https://splitpro.app).
-
-### Moving from Splitwise
-
-Open **Account** and choose **Import from Splitwise** to upload a Splitwise JSON backup. This imports friends who have a balance with you (along with their balances per currency) and your groups with their members. Individual past expenses are not imported.
-
-### Your data
-
-Export expenses with any friend as CSV from that friend's page, or download a JSON file of your friends, groups, and current balances from **Account**. You can also delete your account from **Account**. See the [privacy policy](https://splitpro.app/privacy) and [terms](https://splitpro.app/terms).
-
-## Reporting issues
-
-- **Bug on splitpro.app:** [Open an issue here](https://github.com/oss-apps/split-pro-cloud/issues/new/choose). Include your device, app or browser version, and steps to reproduce. Do not post private personal or expense details.
-- **Self-hosted SplitPro:** Use [oss-apps/split-pro](https://github.com/oss-apps/split-pro).
-
-## Why
-
-SplitPro exists because logging shared expenses with friends should not hit a daily cap. Keeping it open source under the MIT license means anyone can inspect the code or run their own server if they want to.
-
-## FAQ
-
-### Is splitpro.app free?
-
-Yes. Adding expenses, creating groups, recurring bills, receipt photos, and settling up are all free, with no daily cap.
-
-### How precise are the numbers?
-
-All amounts are stored as whole numbers in minor units (such as cents), never floating point, so balances do not drift from rounding errors.
-
-### Can I host SplitPro myself?
-
-Yes. Self-hosted SplitPro is maintained at [oss-apps/split-pro](https://github.com/oss-apps/split-pro) with Docker images and setup instructions.
 
 ## Tech stack
 
@@ -118,46 +84,28 @@ Yes. Self-hosted SplitPro is maintained at [oss-apps/split-pro](https://github.c
 - [Prisma](https://www.prisma.io/)
 - [PostgreSQL](https://www.postgresql.org/)
 - [NextAuth.js](https://next-auth.js.org/)
+- Expo / React Native (`mobile/`)
 
-## Contributing
+## Reporting issues
 
-Contributions to splitpro.app are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Issues with TheBox fork changes:** Tracked in this repo (`KScheid/split-pro-cloud`). Note that fixes are handled by AI and not actively supported for third-party users.
+- **Issues with upstream splitpro.app:** [oss-apps/split-pro-cloud](https://github.com/oss-apps/split-pro-cloud/issues/new/choose).
+- **Issues with official self-hosted SplitPro:** [oss-apps/split-pro](https://github.com/oss-apps/split-pro).
 
-### Prerequisites
+## Development
 
-- Node.js 24.x
-- PostgreSQL
-- pnpm
+Upstream development instructions apply:
 
-### Install dependencies
+- **Prerequisites:** Node.js, PostgreSQL, `pnpm`
+- **Install:** `corepack enable && pnpm i`
+- **Environment:** Copy `.env.example` to `.env` and configure your database and auth provider.
+- **Run:** `pnpm d`
 
-```bash
-corepack enable
-pnpm i
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for upstream contribution guidelines.
 
-### Set up the environment
+## License
 
-- Copy `.env.example` to `.env`.
-- Configure Google OAuth ([NextAuth Google provider](https://next-auth.js.org/providers/google)) or an SMTP email provider.
-- Log in to the MinIO console with user `splitpro` and password `password`, [create access keys](http://localhost:9001/access-keys/new-account), and add the R2 environment variables to `.env`.
+This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for the full text.
 
-### Run the app
-
-```bash
-pnpm d
-```
-
-## Sponsors
-
-Thank you to our sponsors.
-
-### Our sponsors
-
-<a href="https://hekuta.net/en" target="_blank">
-  <img src="https://avatars.githubusercontent.com/u/70084358?v=4" alt="hekuta" style="width:60px;height:60px;">
-</a>
-
-## Star history
-
-[![Star History Chart](https://api.star-history.com/svg?repos=oss-apps/split-pro&type=Date)](https://star-history.com/#oss-apps/split-pro&Date)
+Upstream software and original copyright: **Copyright (c) 2024 OSS Apps** ([oss-apps/split-pro-cloud](https://github.com/oss-apps/split-pro-cloud)).
+Because this fork is provided under the MIT License, it comes **"AS IS", without warranty of any kind** (especially given that all fork modifications are AI-generated without human code review).
