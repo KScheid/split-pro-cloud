@@ -418,7 +418,11 @@ export const userRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ input, ctx }) => {
-      await setPassword(ctx.session.user.id, input.password);
+      // Signs out the account everywhere else, keeping the session that made the change
+      await setPassword(ctx.session.user.id, input.password, {
+        sessionId: ctx.mobileSessionId,
+        sessionToken: ctx.webSessionToken,
+      });
       return { hasPassword: null !== input.password };
     }),
 

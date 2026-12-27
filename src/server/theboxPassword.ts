@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from 'crypto';
 import { WEB_SESSION_MAX_AGE_SECONDS, authAdapter } from '~/server/auth';
 import { db } from '~/server/db';
 import { tryNormalizeEmail } from '~/server/emailIdentifier';
-import { type RateLimitRule, consumeRateLimits } from '~/server/rateLimit';
+import { type RateLimitRule, consumeRateLimits, resetRateLimit } from '~/server/rateLimit';
 
 import { deriveReviewerKey, parseReviewerHash } from './reviewerPassword';
 
@@ -19,8 +19,11 @@ export const MAX_PASSWORD_LENGTH = 200;
 
 const MINUTE = 60;
 
+// Guesses are capped per address from one IP, so a stranger who knows the address can't lock its
+// owner out from elsewhere; the looser per-address cap still stops a guess spread over many IPs.
 const RULES = {
-  perEmail: { name: 'password-login:email:15m', limit: 10, windowSeconds: 15 * MINUTE },
+  perEmailIp: { name: 'password-login:email-ip:15m', limit: 10, windowSeconds: 15 * MINUTE },
+  perEmail: { name: 'password-login:email:15m', limit: 50, windowSeconds: 15 * MINUTE },
   perIp: { name: 'password-login:ip:15m', limit: 30, windowSeconds: 15 * MINUTE },
 } satisfies Record<string, RateLimitRule>;
 
@@ -36,17 +39,28 @@ export const hashPassword = async (password: string) => {
 export const isValidNewPassword = (password: string) =>
   MIN_PASSWORD_LENGTH <= password.length && password.length <= MAX_PASSWORD_LENGTH;
 
-export const setPassword = async (userId: number, password: string | null) => {
-  if (null === password) {
-    await db.theBoxPassword.deleteMany({ where: { userId } });
-    return;
-  }
-  const hash = await hashPassword(password);
-  await db.theBoxPassword.upsert({
-    where: { userId },
-    create: { userId, hash },
-    update: { hash },
-  });
+/**
+ * Sets, changes or (with null) removes the password, and signs out every other session of the
+ * account, so a lost device or copied cookie stops working. `keep` is the session making the change.
+ */
+export const setPassword = async (
+  userId: number,
+  password: string | null,
+  keep?: { sessionId?: string; sessionToken?: string },
+) => {
+  const hash = null === password ? null : await hashPassword(password);
+  const keepFilter = [
+    ...(keep?.sessionId ? [{ id: keep.sessionId }] : []),
+    ...(keep?.sessionToken ? [{ sessionToken: keep.sessionToken }] : []),
+  ];
+  await db.$transaction([
+    null === hash
+      ? db.theBoxPassword.deleteMany({ where: { userId } })
+      : db.theBoxPassword.upsert({ where: { userId }, create: { userId, hash }, update: { hash } }),
+    db.session.deleteMany({
+      where: { userId, ...(keepFilter.length ? { NOT: { OR: keepFilter } } : {}) },
+    }),
+  ]);
 };
 
 export const hasPassword = async (userId: number) =>
@@ -64,9 +78,17 @@ export const checkPassword = async (
   ip: string,
 ): Promise<PasswordCheck> => {
   const email = tryNormalizeEmail(rawEmail.slice(0, 320));
+  if (MAX_PASSWORD_LENGTH < password.length) {
+    return { ok: false, reason: 'invalid' };
+  }
   const limit = await consumeRateLimits([
     [RULES.perIp, ip],
-    ...(email ? ([[RULES.perEmail, email]] as [RateLimitRule, string][]) : []),
+    ...(email
+      ? ([
+          [RULES.perEmailIp, `${email}:${ip}`],
+          [RULES.perEmail, email],
+        ] as [RateLimitRule, string][])
+      : []),
   ]);
   if (!limit.allowed) {
     console.warn('[password-login] rate limited', { ip });
@@ -80,14 +102,13 @@ export const checkPassword = async (
       })
     : null;
   const stored = parseReviewerHash(user?.theboxPassword?.hash);
-  const derived = await deriveReviewerKey(
-    password.slice(0, MAX_PASSWORD_LENGTH),
-    stored?.salt ?? DUMMY_SALT,
-  );
+  const derived = await deriveReviewerKey(password, stored?.salt ?? DUMMY_SALT);
   if (!user || !stored || !timingSafeEqual(derived, stored.hash)) {
     console.warn('[password-login] failed', { ip });
     return { ok: false, reason: 'invalid' };
   }
+  // Signed in: this device's earlier typos don't count against the next sign-in
+  await resetRateLimit(RULES.perEmailIp, `${email}:${ip}`);
   return { ok: true, userId: user.id };
 };
 

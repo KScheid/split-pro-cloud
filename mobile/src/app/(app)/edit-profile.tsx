@@ -70,13 +70,22 @@ const EditProfile = () => {
         name: trimmed,
         ...(handlesDirty ? fromHandleValues(handles) : {}),
       });
-      if ('' !== password) {
-        await setPasswordMutation.mutateAsync({ password });
-      }
     } catch (error) {
       console.warn(error);
       toast.error(t('account.details_failed'));
       return false;
+    }
+
+    if ('' !== password) {
+      try {
+        await setPasswordMutation.mutateAsync({ password });
+      } catch (error) {
+        // The details are already saved; only the password failed
+        console.warn(error);
+        await utils.user.me.invalidate().catch(console.warn);
+        toast.error(t('account.password_failed'));
+        return false;
+      }
     }
 
     // Saved: a failed refresh shouldn't keep the screen open.

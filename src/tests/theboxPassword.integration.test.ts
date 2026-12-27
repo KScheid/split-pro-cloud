@@ -52,18 +52,40 @@ void test(
       const app = await createMobileSession(user.id);
       assert.equal((await getMobileSession(app.token))?.user.email, email);
 
-      // Changing it: the old one stops working
-      await password.setPassword(user.id, 'battery staple');
+      // Changing it: the old one stops working, and every other session is signed out
+      const appRow = await db.session.findUniqueOrThrow({ where: { sessionToken: app.token } });
+      await password.setPassword(user.id, 'battery staple', { sessionId: appRow.id });
       assert.equal((await password.checkPassword(email, 'correct horse', ip)).ok, false);
       assert.equal((await password.checkPassword(email, 'battery staple', ip)).ok, true);
+      assert.ok(await getMobileSession(app.token), 'the session that changed it stays');
+      assert.equal(
+        await db.session.count({ where: { sessionToken: web.sessionToken } }),
+        0,
+        'other sessions are signed out',
+      );
+      await password.setPassword(user.id, 'battery staple', { sessionToken: 'none' });
+      assert.equal(await getMobileSession(app.token), null);
 
-      // 10 tries per address per 15 minutes, then even the right one waits
-      await db.rateLimit.deleteMany({ where: { key: `password-login:email:15m:${email}` } });
-      for (let i = 0; i < 10; i++) await password.checkPassword(email, 'nope', `${ip}-${i}`);
-      const limited = await password.checkPassword(email, 'battery staple', `${ip}-x`);
+      // Longer than the maximum is refused, not cut short
+      await password.setPassword(user.id, 'x'.repeat(password.MAX_PASSWORD_LENGTH));
+      assert.equal(
+        (await password.checkPassword(email, 'x'.repeat(password.MAX_PASSWORD_LENGTH + 1), ip)).ok,
+        false,
+      );
+      await password.setPassword(user.id, 'battery staple');
+
+      // 10 tries per address from one IP per 15 minutes, then even the right one waits there,
+      // but the owner on another IP can still sign in
+      for (let i = 0; i < 10; i++) await password.checkPassword(email, 'nope', `${ip}-a`);
+      const limited = await password.checkPassword(email, 'battery staple', `${ip}-a`);
       assert.equal(limited.ok, false);
       assert.equal(!limited.ok && limited.reason, 'rate_limited');
-      await db.rateLimit.deleteMany({ where: { key: `password-login:email:15m:${email}` } });
+      assert.equal((await password.checkPassword(email, 'battery staple', `${ip}-b`)).ok, true);
+      // A success clears that device's typos
+      for (let i = 0; i < 9; i++) await password.checkPassword(email, 'nope', `${ip}-b`);
+      assert.equal((await password.checkPassword(email, 'battery staple', `${ip}-b`)).ok, true);
+      assert.equal((await password.checkPassword(email, 'battery staple', `${ip}-b`)).ok, true);
+      await db.rateLimit.deleteMany({ where: { key: { startsWith: 'password-login:' } } });
 
       await password.setPassword(user.id, null);
       assert.equal(await password.hasPassword(user.id), false);

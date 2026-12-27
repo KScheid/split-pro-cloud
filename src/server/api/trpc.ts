@@ -35,6 +35,8 @@ interface CreateContextOptions {
   session: Session | null;
   /** The id of the app's Session row, when the request came with a bearer token. */
   mobileSessionId?: string;
+  /** TheBox fork: the web session cookie's token, so a password change can keep this session. */
+  webSessionToken?: string;
   ip?: string;
   /** The app the request came from, by its user agent, for the platform stats. */
   platform?: ClientPlatform | null;
@@ -58,6 +60,7 @@ const createInnerTRPCContext = (
   return {
     session: opts.session,
     mobileSessionId: opts.mobileSessionId,
+    webSessionToken: opts.webSessionToken,
     ip: opts.ip ?? 'unknown',
     platform: opts.platform ?? null,
     clientFeatures: opts.clientFeatures ?? [],
@@ -93,6 +96,8 @@ export const createTRPCContext = async (opts: CreateNextContextOptions) => {
 
   return createInnerTRPCContext({
     session: await getServerAuthSession({ req, res }),
+    webSessionToken:
+      req.cookies?.['__Secure-next-auth.session-token'] ?? req.cookies?.['next-auth.session-token'],
     ip: getClientIp(req),
     platform,
     clientFeatures,

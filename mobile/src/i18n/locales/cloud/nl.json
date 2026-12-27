@@ -35,12 +35,13 @@
     "terms": "Gebruiksvoorwaarden",
     "version": "Versie {{version}}",
     "password_placeholder": "New password (at least 8 characters)",
-    "password_hint": "Set a password to sign in without an email code.",
-    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it.",
+    "password_hint": "Set a password to sign in without an email code. Saving it signs you out on your other devices.",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it. Changing or removing it signs you out on your other devices.",
     "password_too_short": "Use at least 8 characters.",
     "password_remove": "Remove password",
     "password_removed": "Password removed",
-    "password_label": "Password"
+    "password_label": "Password",
+    "password_failed": "Your details were saved, but the password couldn't be set. Please try again."
   },
   "activity": {
     "deleted": "<b>{{name}}</b> heeft de uitgave <s>{{expense}}</s> verwijderd",

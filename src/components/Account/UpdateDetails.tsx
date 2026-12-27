@@ -48,7 +48,14 @@ export const UpdateDetails: React.FC<{ defaultName: string }> = ({ defaultName }
     try {
       await updateDetailsMutation.mutateAsync({ name: values.name });
       if (values.password) {
-        await setPasswordMutation.mutateAsync({ password: values.password });
+        try {
+          await setPasswordMutation.mutateAsync({ password: values.password });
+        } catch (error) {
+          // The name is already saved; only the password failed
+          toast.error(t('account.password_failed'));
+          console.error(error);
+          return;
+        }
         detailForm.setValue('password', '');
         utils.user.hasPassword.invalidate().catch(console.error);
       }

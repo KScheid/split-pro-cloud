@@ -7,9 +7,12 @@ import {
   mobileAuthRoute,
   parseInput,
 } from '~/server/mobileAuth';
-import { checkPassword } from '~/server/theboxPassword';
+import { MAX_PASSWORD_LENGTH, checkPassword } from '~/server/theboxPassword';
 
-const bodySchema = z.object({ email: z.string().max(320), password: z.string().min(1).max(1024) });
+const bodySchema = z.object({
+  email: z.string().max(320),
+  password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
+});
 
 /** TheBox fork: POST /api/mobile/auth/password, email + password for an app session. */
 export default mobileAuthRoute('POST', async (req, res) => {
