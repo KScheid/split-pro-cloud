@@ -26,6 +26,9 @@ export const SelectUserOrGroup: React.FC<{
   const friendsQuery = api.user.getFriends.useQuery();
   const groupsQuery = api.group.getAllGroups.useQuery();
   const addFriendMutation = api.user.inviteFriend.useMutation();
+  // TheBox fork: add a friend by name only, without an email
+  const addByName = api.user.addFriendWithoutEmail.useMutation();
+  const utils = api.useUtils();
 
   const isEmail = z.string().email().safeParse(nameOrEmail);
 
@@ -46,6 +49,23 @@ export const SelectUserOrGroup: React.FC<{
     ).catch((error) => {
       toast.error(error instanceof Error ? error.message : t('add.invite_failed'));
     });
+  }
+
+  const typedName = nameOrEmail.trim();
+  const exactFriend = friendsQuery.data?.some(
+    (f) => (f.name ?? '').trim().toLowerCase() === typedName.toLowerCase(),
+  );
+  const canAddByName = !!typedName && !isEmail.success && !typedName.includes('@') && !exactFriend;
+
+  async function onAddByName() {
+    try {
+      const friend = await addByName.mutateAsync({ name: typedName.slice(0, 100) });
+      addOrUpdateParticipant(friend);
+      setNameOrEmail('');
+      utils.user.getFriends.invalidate().catch(console.error);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('friend_edit.add_by_name_failed'));
+    }
   }
 
   function onGroupSelect(group: Group & { groupUsers: Array<GroupUser & { user: User }> }) {
@@ -94,6 +114,22 @@ export const SelectUserOrGroup: React.FC<{
             {t('add.add_to_splitpro')}
           </Button>
         </div>
+        {canAddByName ? (
+          <>
+            <Button
+              className="mt-3 w-full text-brand hover:text-brand"
+              variant="outline"
+              disabled={addByName.isLoading}
+              onClick={() => void onAddByName()}
+            >
+              <UserPlusIcon className="mr-2 h-4 w-4" />
+              <span className="truncate">{t('friend_edit.add_by_name', { name: typedName })}</span>
+            </Button>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t('friend_edit.add_by_name_hint')}
+            </p>
+          </>
+        ) : null}
       </div>
       <div className="mt-2">
         {filteredFriends?.length ? (
@@ -147,7 +183,10 @@ export const SelectUserOrGroup: React.FC<{
           </>
         ) : null}
 
-        {!isEmail.success && filteredFriends?.length === 0 && filteredGroups?.length === 0 ? (
+        {!isEmail.success &&
+        !canAddByName &&
+        filteredFriends?.length === 0 &&
+        filteredGroups?.length === 0 ? (
           <EmptyState
             compact
             id={nameOrEmail.trim() ? 'participant-search' : 'participant-new'}

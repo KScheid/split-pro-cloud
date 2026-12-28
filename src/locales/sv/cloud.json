@@ -46,7 +46,12 @@
     "account_deleted": "Ditt konto har raderats.",
     "code_invalid": "Koden är ogiltig eller har gått ut. Begär en ny.",
     "otp_sent": "Vi har skickat ett mejl med koden. Kolla din inkorg",
-    "rate_limited": "För många försök, försök igen om {count, plural, one {# minut} other {# minuter}}."
+    "rate_limited": "För många försök, försök igen om {count, plural, one {# minut} other {# minuter}}.",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
+    "use_password_instead": "Sign in with a password",
+    "use_code_instead": "Email me a code instead",
+    "password_invalid": "Wrong email or password."
   },
   "delete_account": {
     "balances_footer": "De här finns kvar hos dina vänner. Du kanske vill göra kvitt först.",
@@ -221,7 +226,14 @@
     "settlements": "Kvittningar"
   },
   "account": {
-    "api_access": "API och AI"
+    "api_access": "API och AI",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_hint": "Set a password to sign in without an email code. Saving it signs you out on your other devices.",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it. Changing or removing it signs you out on your other devices.",
+    "password_too_short": "Use at least 8 characters.",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed",
+    "password_failed": "Your details were saved, but the password couldn't be set. Please try again."
   },
   "api_access": {
     "title": "API och AI",
@@ -378,5 +390,24 @@
     "list_failed": "Couldn’t load these expenses.",
     "try_again": "Try again",
     "list_truncated": "Showing the newest 300."
+  },
+  "payment": {
+    "title": "Pay with",
+    "venmo_placeholder": "Venmo username",
+    "paypal_placeholder": "PayPal.Me username",
+    "zelle_placeholder": "Zelle phone or email",
+    "profile_hint": "Friends see these on your page so they can pay you.",
+    "copied": "Copied",
+    "copy_failed": "Couldn't copy"
+  },
+  "friend_edit": {
+    "title": "Edit friend",
+    "saved": "Friend updated",
+    "failed": "Couldn't update the friend",
+    "email_placeholder": "Email (optional)",
+    "email_hint": "With an email they can sign in later and see this history. Once they do, they edit their own details.",
+    "add_by_name": "Add “{name}” without email",
+    "add_by_name_hint": "Adds a friend by name only. You can add their email or payment info later from their page.",
+    "add_by_name_failed": "Couldn't add the friend"
   }
 }

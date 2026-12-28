@@ -33,6 +33,7 @@ const AUTH_PATHS = {
   googleStart: '/api/mobile/auth/start',
   exchange: '/api/mobile/auth/exchange',
   signOut: '/api/mobile/auth/signout',
+  password: '/api/mobile/auth/password',
 } as const;
 
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -86,6 +87,10 @@ export const sendEmailCode = (email: string) =>
 /** Exchanges the emailed code for a session token. */
 export const verifyEmailCode = (email: string, code: string) =>
   post<SignInResult>(AUTH_PATHS.verifyEmailCode, { email, code });
+
+/** TheBox fork: signs in with email + password (set on the profile screen). */
+export const signInWithPassword = (email: string, password: string) =>
+  post<SignInResult>(AUTH_PATHS.password, { email, password });
 
 export type AppleFullName = {
   givenName?: string | null;

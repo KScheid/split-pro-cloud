@@ -1,6 +1,12 @@
 import { type Balance, SplitType } from '@prisma/client';
 import { boolean, z } from 'zod';
 import { createTRPCRouter, protectedProcedure } from '~/server/api/trpc';
+import {
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  hasPassword,
+  setPassword,
+} from '~/server/theboxPassword';
 import { db } from '~/server/db';
 import { tryNormalizeEmail } from '~/server/emailIdentifier';
 import {
@@ -400,6 +406,25 @@ export const userRouter = createTRPCRouter({
       select: { venmoUsername: true, paypalUsername: true, zelleContact: true },
     }),
   ),
+
+  /** TheBox fork: whether the signed-in person has a sign-in password. */
+  hasPassword: protectedProcedure.query(({ ctx }) => hasPassword(ctx.session.user.id)),
+
+  /** TheBox fork: set or change the sign-in password, or remove it with null. */
+  setPassword: protectedProcedure
+    .input(
+      z.object({
+        password: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH).nullable(),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      // Signs out the account everywhere else, keeping the session that made the change
+      await setPassword(ctx.session.user.id, input.password, {
+        sessionId: ctx.mobileSessionId,
+        sessionToken: ctx.webSessionToken,
+      });
+      return { hasPassword: null !== input.password };
+    }),
 
   /** TheBox fork: add a friend by name only. They have no email, so they can't sign in. */
   addFriendWithoutEmail: protectedProcedure

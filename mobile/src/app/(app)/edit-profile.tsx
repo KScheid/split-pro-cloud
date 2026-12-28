@@ -9,7 +9,7 @@ import {
   handleValuesEqual,
   toHandleValues,
 } from '@/components/friend/PaymentHandleInputs';
-import { Avatar, Input, ModalHeader, Section, Text, icons, toast } from '@/components/ui';
+import { Avatar, Button, Input, ModalHeader, Section, Text, icons, toast } from '@/components/ui';
 import { useToastAfterClose } from '@/components/ui/useToastAfterClose';
 import { api } from '@/lib/api';
 import { showMessage } from '@/lib/dialogs';
@@ -17,6 +17,8 @@ import { goBackOr, useConfirmDiscard } from '@/lib/navigation';
 import { runGuarded } from '@/lib/submitGuard';
 import { useSubmitGuard } from '@/lib/useSubmitGuard';
 import { colors, spacing } from '@/theme/tokens';
+
+const MIN_PASSWORD_LENGTH = 8;
 
 /** Port of the web's src/components/Account/UpdateDetails.tsx, as a modal form like Contacts' edit. */
 const EditProfile = () => {
@@ -35,9 +37,13 @@ const EditProfile = () => {
   // Null until edited, so the saved values show once they load.
   const [editedHandles, setEditedHandles] = useState<typeof savedHandles | null>(null);
   const handles = editedHandles ?? savedHandles;
+  // TheBox fork: sign-in password (empty keeps the current one)
+  const passwordQuery = api.user.hasPassword.useQuery();
+  const setPasswordMutation = api.user.setPassword.useMutation();
+  const [password, setPassword] = useState('');
   const trimmed = name.trim();
   const handlesDirty = !!editedHandles && !handleValuesEqual(editedHandles, savedHandles);
-  const isDirty = trimmed !== savedName.trim() || handlesDirty;
+  const isDirty = trimmed !== savedName.trim() || handlesDirty || '' !== password;
   const allowClose = useConfirmDiscard(isDirty && !updateDetails.isLoading);
 
   const submit = async () => {
@@ -45,6 +51,11 @@ const EditProfile = () => {
       showMessage(t('common.cant_save'), t('account.name_missing'), t('common.ok'), () =>
         nameRef.current?.focus(),
       );
+      return false;
+    }
+
+    if ('' !== password && password.length < MIN_PASSWORD_LENGTH) {
+      showMessage(t('common.cant_save'), t('account.password_too_short'), t('common.ok'));
       return false;
     }
 
@@ -65,10 +76,24 @@ const EditProfile = () => {
       return false;
     }
 
+    if ('' !== password) {
+      try {
+        await setPasswordMutation.mutateAsync({ password });
+      } catch (error) {
+        // The details are already saved; only the password failed
+        console.warn(error);
+        await utils.user.me.invalidate().catch(console.warn);
+        toast.error(t('account.password_failed'));
+        return false;
+      }
+    }
+
     // Saved: a failed refresh shouldn't keep the screen open.
-    await Promise.all([utils.user.me.invalidate(), utils.user.getMyPaymentInfo.invalidate()]).catch(
-      console.warn,
-    );
+    await Promise.all([
+      utils.user.me.invalidate(),
+      utils.user.getMyPaymentInfo.invalidate(),
+      utils.user.hasPassword.invalidate(),
+    ]).catch(console.warn);
     const message = t('account.details_updated');
     afterClose(() => toast.success(message));
     allowClose();
@@ -134,6 +159,43 @@ const EditProfile = () => {
           onChange={setEditedHandles}
           footer={t('payment.profile_footer')}
         />
+        <Section
+          header={t('account.password_label')}
+          footer={passwordQuery.data ? t('account.password_set_hint') : t('account.password_hint')}
+        >
+          <Input
+            inline
+            placeholder={t('account.password_placeholder')}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="new-password"
+            textContentType="newPassword"
+            maxLength={200}
+            accessibilityLabel={t('account.password_label')}
+          />
+        </Section>
+        {passwordQuery.data ? (
+          <View style={styles.removePassword}>
+            <Button
+              variant="plain"
+              title={t('account.password_remove')}
+              disabled={setPasswordMutation.isLoading}
+              onPress={async () => {
+                try {
+                  await setPasswordMutation.mutateAsync({ password: null });
+                  await utils.user.hasPassword.invalidate();
+                  toast.success(t('account.password_removed'));
+                } catch (error) {
+                  console.warn(error);
+                  toast.error(t('account.details_failed'));
+                }
+              }}
+            />
+          </View>
+        ) : null}
       </ScrollView>
       <ModalHeader
         title={t('account.edit_details')}
@@ -162,6 +224,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[3],
   },
   email: { flex: 1 },
+  removePassword: { paddingHorizontal: spacing[4], paddingBottom: spacing[6] },
 });
 
 export default EditProfile;

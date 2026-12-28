@@ -80,6 +80,7 @@ model User {
     notificationPreferences NotificationPreference[]
     monthlySummaries    MonthlySummaryEmail[]
     theboxExtra         TheBoxUserExtra?
+    theboxPassword      TheBoxPassword?
 }
 
 /// TheBox fork: extra details kept beside User (own table, so upstream code that builds User
@@ -93,6 +94,15 @@ model TheBoxUserExtra {
     /// Who added this person, when they were added by name without an email.
     addedById      Int?
     user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// TheBox fork: an optional password for signing in without an email code (scrypt hash).
+model TheBoxPassword {
+    userId    Int      @id
+    /// `scrypt.<salt>.<hash>`, base64url (see src/server/theboxPassword.ts)
+    hash      String
+    updatedAt DateTime @updatedAt
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model VerificationToken {

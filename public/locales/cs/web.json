@@ -10,6 +10,13 @@
     "logout": "Odhlásit se",
     "name_placeholder": "Zadejte jméno",
     "name_required": "Musí být zadáno jméno",
+    "password_failed": "Your details were saved, but the password couldn't be set. Please try again.",
+    "password_hint": "Set a password to sign in without an email code. Saving it signs you out on your other devices.",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it. Changing or removing it signs you out on your other devices.",
+    "password_too_short": "Use at least 8 characters.",
     "sponsor": "Podpořte nás",
     "star_github": "Ohodnoťte nás na GitHubu",
     "write_review": "Napište recenzi"
@@ -128,11 +135,16 @@
     "otp_invalid": "Neplatný jednorázový kód",
     "otp_required": "Je nutný jednorázový kód",
     "otp_sent": "Poslali jsme vám e-mail s kódem. Zkontrolujte svou schránku",
+    "password_invalid": "Wrong email or password.",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
     "rate_limited": "Příliš mnoho pokusů, zkuste to znovu za {count, plural, one {# minutu} few {# minuty} many {# minuty} other {# minut}}.",
     "send_magic_link": "Poslat magický odkaz",
     "sending": "Odesílání...",
     "sign_in_failed": "Přihlášení se nezdařilo. Zkuste to prosím znovu.",
-    "trouble": "Potíže s přihlášením? Kontaktujte"
+    "trouble": "Potíže s přihlášením? Kontaktujte",
+    "use_code_instead": "Email me a code instead",
+    "use_password_instead": "Sign in with a password"
   },
   "balances": {
     "page_title": "Zbývající dluhy",
@@ -294,6 +306,16 @@
     "remove": "Odebrat přítele",
     "you_lent": "Půjčili jste"
   },
+  "friend_edit": {
+    "add_by_name": "Add “{name}” without email",
+    "add_by_name_failed": "Couldn't add the friend",
+    "add_by_name_hint": "Adds a friend by name only. You can add their email or payment info later from their page.",
+    "email_hint": "With an email they can sign in later and see this history. Once they do, they edit their own details.",
+    "email_placeholder": "Email (optional)",
+    "failed": "Couldn't update the friend",
+    "saved": "Friend updated",
+    "title": "Edit friend"
+  },
   "group": {
     "actions": "Akce",
     "add_members": "Přidat členy",
@@ -334,6 +356,8 @@
     "set_default_split": "Nastavit výchozí rozdělení",
     "share_count": "{count, plural, one {# podíl} few {# podíly} many {# podílu} other {# podílů}}",
     "share_invite_link": "Sdílet odkaz na pozvánku",
+    "simplify_debts": "Simplify debts",
+    "simplify_debts_hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same.",
     "statistics": "Statistiky skupiny",
     "total_expenses": "Celkové výdaje",
     "unarchive": "Zrušit archivaci",
@@ -397,6 +421,15 @@
     "subscribe": "Odebírat",
     "subscribe_failed": "Nelze se přihlásit k odběru oznámení",
     "unsubscribe_failed": "Chyba při odhlášení odběru oznámení"
+  },
+  "payment": {
+    "copied": "Copied",
+    "copy_failed": "Couldn't copy",
+    "paypal_placeholder": "PayPal.Me username",
+    "profile_hint": "Friends see these on your page so they can pay you.",
+    "title": "Pay with",
+    "venmo_placeholder": "Venmo username",
+    "zelle_placeholder": "Zelle phone or email"
   },
   "recurrence": {
     "dont_repeat": "Neopakovat",

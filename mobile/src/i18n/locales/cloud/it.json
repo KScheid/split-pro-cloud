@@ -33,7 +33,15 @@
     "sign_out_confirm": "Vuoi davvero uscire?",
     "support": "Assistenza",
     "terms": "Termini di servizio",
-    "version": "Versione {{version}}"
+    "version": "Versione {{version}}",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_hint": "Set a password to sign in without an email code. Saving it signs you out on your other devices.",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it. Changing or removing it signs you out on your other devices.",
+    "password_too_short": "Use at least 8 characters.",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed",
+    "password_label": "Password",
+    "password_failed": "Your details were saved, but the password couldn't be set. Please try again."
   },
   "activity": {
     "deleted": "<b>{{name}}</b> ha eliminato la spesa <s>{{expense}}</s>",
@@ -78,7 +86,12 @@
     "use_another_email": "Usa un'altra email",
     "verify": "Verifica",
     "verifying": "Verifica in corso...",
-    "code_label": "Codice"
+    "code_label": "Codice",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
+    "use_password_instead": "Sign in with a password",
+    "use_code_instead": "Email me a code instead",
+    "password_missing": "Enter your password."
   },
   "balances": {
     "empty_description": "Aggiungi una spesa con un amico per tenere traccia di chi deve cosa a chi.",

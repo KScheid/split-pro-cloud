@@ -10,6 +10,13 @@
     "logout": "Kijelentkezés",
     "name_placeholder": "Írd be a neved",
     "name_required": "Név megadása kötelező",
+    "password_failed": "Your details were saved, but the password couldn't be set. Please try again.",
+    "password_hint": "Set a password to sign in without an email code. Saving it signs you out on your other devices.",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it. Changing or removing it signs you out on your other devices.",
+    "password_too_short": "Use at least 8 characters.",
     "sponsor": "Támogass minket",
     "star_github": "Adj csillagot a GitHubon",
     "write_review": "Írj véleményt"
@@ -128,11 +135,16 @@
     "otp_invalid": "Érvénytelen OTP",
     "otp_required": "OTP megadása kötelező",
     "otp_sent": "Elküldtük e-mailben a kódot. Nézd meg a beérkező leveleidet",
+    "password_invalid": "Wrong email or password.",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
     "rate_limited": "Túl sok próbálkozás, próbáld újra {count, plural, one {# perc} other {# perc}} múlva.",
     "send_magic_link": "Magic link küldése",
     "sending": "Küldés...",
     "sign_in_failed": "A bejelentkezés sikertelen. Kérlek, próbáld újra.",
-    "trouble": "Problémád van a bejelentkezéssel? Lépj kapcsolatba"
+    "trouble": "Problémád van a bejelentkezéssel? Lépj kapcsolatba",
+    "use_code_instead": "Email me a code instead",
+    "use_password_instead": "Sign in with a password"
   },
   "balances": {
     "page_title": "Kiegyenlítetlen egyenlegek",
@@ -294,6 +306,16 @@
     "remove": "Barát eltávolítása",
     "you_lent": "Kölcsönadtál"
   },
+  "friend_edit": {
+    "add_by_name": "Add “{name}” without email",
+    "add_by_name_failed": "Couldn't add the friend",
+    "add_by_name_hint": "Adds a friend by name only. You can add their email or payment info later from their page.",
+    "email_hint": "With an email they can sign in later and see this history. Once they do, they edit their own details.",
+    "email_placeholder": "Email (optional)",
+    "failed": "Couldn't update the friend",
+    "saved": "Friend updated",
+    "title": "Edit friend"
+  },
   "group": {
     "actions": "Műveletek",
     "add_members": "Tagok hozzáadása",
@@ -334,6 +356,8 @@
     "set_default_split": "Alapértelmezett felosztás beállítása",
     "share_count": "{count, plural, one {# rész} other {# rész}}",
     "share_invite_link": "Meghívóhivatkozás megosztása",
+    "simplify_debts": "Simplify debts",
+    "simplify_debts_hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same.",
     "statistics": "Csoportstatisztikák",
     "total_expenses": "Összes költség",
     "unarchive": "Archiválás visszavonása",
@@ -397,6 +421,15 @@
     "subscribe": "Feliratkozás",
     "subscribe_failed": "Nem lehet feliratkozni az értesítésekre",
     "unsubscribe_failed": "Hiba az értesítésekről történő leiratkozáskor"
+  },
+  "payment": {
+    "copied": "Copied",
+    "copy_failed": "Couldn't copy",
+    "paypal_placeholder": "PayPal.Me username",
+    "profile_hint": "Friends see these on your page so they can pay you.",
+    "title": "Pay with",
+    "venmo_placeholder": "Venmo username",
+    "zelle_placeholder": "Zelle phone or email"
   },
   "recurrence": {
     "dont_repeat": "Nincs ismétlés",

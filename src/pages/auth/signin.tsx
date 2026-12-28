@@ -66,6 +66,9 @@ function getSignInErrorMessage(t: TFunction, error: string) {
     return t('auth.code_invalid');
   }
 
+  // TheBox fork: from the password form
+  if ('PasswordInvalid' === error) return t('auth.password_invalid');
+
   if ('Turnstile' === error) return emptyNotice(t, 'signin-check');
   if ('SignupUnavailable' === error) return emptyNotice(t, 'signin-email');
 
@@ -127,6 +130,11 @@ const Home: NextPage<{
   const queryError = 'string' === typeof router.query.error ? router.query.error : '';
   const accountDeleted = '1' === router.query.deleted;
   const callbackPath = getSafeCallbackPath(router.query.callbackUrl);
+  // TheBox fork: sign in with a password instead of an email code
+  const [mode, setMode] = useState<'code' | 'password'>(
+    'password' === router.query.mode ? 'password' : 'code',
+  );
+  const [passwordSending, setPasswordSending] = useState(false);
 
   useEffect(startWhatsNewFresh, []);
 
@@ -216,7 +224,56 @@ const Home: NextPage<{
               <div className="absolute h-[1px] w-[300px]  bg-border"></div>
             </div>
           )}
-          {providers.find((provider) => provider.id === 'email') ? (
+          {'password' === mode ? (
+            <>
+              <form
+                method="post"
+                action="/api/thebox/password-login"
+                className="mt-6 flex flex-col gap-4"
+                onSubmit={() => setPasswordSending(true)}
+              >
+                <Input
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  placeholder={t('auth.email_placeholder')}
+                  defaultValue={emailForm.getValues().email ?? ''}
+                  className="w-[300px] text-lg"
+                />
+                <Input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  placeholder={t('auth.password_placeholder')}
+                  className="w-[300px] text-lg"
+                />
+                {callbackPath ? (
+                  <input type="hidden" name="callbackUrl" value={callbackPath} />
+                ) : null}
+                <Button className="mt-2 w-[300px]" type="submit" disabled={passwordSending}>
+                  {t('auth.password_sign_in')}
+                </Button>
+              </form>
+              {queryError ? (
+                <p className="mt-6 w-[300px] text-center text-sm text-destructive">
+                  {getSignInErrorMessage(t, queryError)}
+                </p>
+              ) : null}
+              <Button
+                variant="link"
+                className="mt-2 w-[300px]"
+                onClick={() => {
+                  setMode('code');
+                  setEmailStatus('idle');
+                  setEmailError('');
+                }}
+              >
+                {t('auth.use_code_instead')}
+              </Button>
+            </>
+          ) : providers.find((provider) => provider.id === 'email') ? (
             emailStatus === 'error' ? (
               <>
                 <p className="mt-6 w-[300px] text-center text-sm text-destructive">{emailError}</p>
@@ -315,6 +372,13 @@ const Home: NextPage<{
                     {getSignInErrorMessage(t, queryError)}
                   </p>
                 ) : null}
+                <Button
+                  variant="link"
+                  className="mt-2 w-[300px]"
+                  onClick={() => setMode('password')}
+                >
+                  {t('auth.use_password_instead')}
+                </Button>
               </>
             )
           ) : null}

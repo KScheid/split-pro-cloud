@@ -10,6 +10,13 @@
     "logout": "Déconnexion",
     "name_placeholder": "Choisis ton pseudo",
     "name_required": "Un nom est requis",
+    "password_failed": "Your details were saved, but the password couldn't be set. Please try again.",
+    "password_hint": "Set a password to sign in without an email code. Saving it signs you out on your other devices.",
+    "password_placeholder": "New password (at least 8 characters)",
+    "password_remove": "Remove password",
+    "password_removed": "Password removed",
+    "password_set_hint": "You have a password. Type a new one to change it, or leave this empty to keep it. Changing or removing it signs you out on your other devices.",
+    "password_too_short": "Use at least 8 characters.",
     "sponsor": "Faire un don",
     "star_github": "Soutenir sur GitHub",
     "write_review": "Écrire un avis"
@@ -128,11 +135,16 @@
     "otp_invalid": "Code OTP invalide",
     "otp_required": "Le code OTP est requis",
     "otp_sent": "Nous t’avons envoyé un e-mail avec le code. Vérifie ta boîte de réception",
+    "password_invalid": "Wrong email or password.",
+    "password_placeholder": "Password",
+    "password_sign_in": "Sign in",
     "rate_limited": "Trop de tentatives, réessaie dans {count, plural, one {# minute} other {# minutes}}.",
     "send_magic_link": "Envoyer le lien de connexion",
     "sending": "Envoi en cours…",
     "sign_in_failed": "Connexion impossible. Réessaies.",
-    "trouble": "Un problème pour te connecter ? Contact"
+    "trouble": "Un problème pour te connecter ? Contact",
+    "use_code_instead": "Email me a code instead",
+    "use_password_instead": "Sign in with a password"
   },
   "balances": {
     "page_title": "Soldes en cours",
@@ -294,6 +306,16 @@
     "remove": "Retirer ce pote",
     "you_lent": "Tu as prêté"
   },
+  "friend_edit": {
+    "add_by_name": "Add “{name}” without email",
+    "add_by_name_failed": "Couldn't add the friend",
+    "add_by_name_hint": "Adds a friend by name only. You can add their email or payment info later from their page.",
+    "email_hint": "With an email they can sign in later and see this history. Once they do, they edit their own details.",
+    "email_placeholder": "Email (optional)",
+    "failed": "Couldn't update the friend",
+    "saved": "Friend updated",
+    "title": "Edit friend"
+  },
   "group": {
     "actions": "Actions",
     "add_members": "Ajouter des membres",
@@ -334,6 +356,8 @@
     "set_default_split": "Définir une répartition par défaut",
     "share_count": "{count, plural, one {# part} other {# parts}}",
     "share_invite_link": "Partager le lien d'invitation",
+    "simplify_debts": "Simplify debts",
+    "simplify_debts_hint": "Shows the fewest payments that settle the group, instead of who owes whom for each expense. Totals stay the same.",
     "statistics": "Statistiques du groupe",
     "total_expenses": "Total des dépenses",
     "unarchive": "Désarchiver",
@@ -397,6 +421,15 @@
     "subscribe": "S'abonner",
     "subscribe_failed": "Une erreur est survenue lors de l'abonnement aux notifications",
     "unsubscribe_failed": "Une erreur est survenue lors du désabonnement des notifications"
+  },
+  "payment": {
+    "copied": "Copied",
+    "copy_failed": "Couldn't copy",
+    "paypal_placeholder": "PayPal.Me username",
+    "profile_hint": "Friends see these on your page so they can pay you.",
+    "title": "Pay with",
+    "venmo_placeholder": "Venmo username",
+    "zelle_placeholder": "Zelle phone or email"
   },
   "recurrence": {
     "dont_repeat": "Ne pas répéter",

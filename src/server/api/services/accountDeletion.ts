@@ -362,6 +362,8 @@ const anonymiseAccount = async (
 
   await tx.friendship.deleteMany({ where: { OR: [{ userId }, { friendId: userId }] } });
   await tx.account.deleteMany({ where: { userId } });
+  // TheBox fork: a deleted account can't sign in with its password either
+  await tx.theBoxPassword.deleteMany({ where: { userId } });
   await tx.devicePushToken.deleteMany({ where: { userId } });
   await tx.session.deleteMany({ where: { userId } });
   await tx.pushNotification.deleteMany({ where: { userId } });

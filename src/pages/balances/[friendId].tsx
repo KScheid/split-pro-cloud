@@ -28,6 +28,8 @@ import { type NextPageWithUser } from '~/types';
 import { motion } from 'framer-motion';
 import { DeleteFriend } from '~/components/Friend/DeleteFriend';
 import { Export } from '~/components/Friend/Export';
+import { EditFriend } from '~/components/Friend/EditFriend';
+import { PaymentOptions } from '~/components/Friend/PaymentOptions';
 import { DateColumn, MonthHeader } from '~/components/Expense/ExpenseListDate';
 import { RepeatIcon } from '~/components/Expense/RepeatIcon';
 import { ExpenseSearch, useExpenseSearch } from '~/components/Expense/ExpenseSearch';
@@ -81,6 +83,9 @@ const FriendPage: NextPageWithUser = ({ user }) => {
   const canSettle = getSettleableCurrencies(breakdown.data ?? []).length > 0;
 
   const outstanding = balances.data?.filter((b) => b.amount !== 0);
+  const owedUsdCents = (balances.data ?? [])
+    .filter((b) => 'USD' === b.currency.toUpperCase() && 0 > b.amount)
+    .reduce((sum, b) => sum - b.amount, 0);
   const grouped = breakdown.data?.filter((b) => b.groups.length) ?? [];
   const settled =
     !!listedExpenses?.length &&
@@ -161,6 +166,9 @@ const FriendPage: NextPageWithUser = ({ user }) => {
                     friendId={friendQuery.data.id}
                     disabled={!expenses.data?.length}
                   />
+                  {friendQuery.data.isEditable ? (
+                    <EditFriend friend={friendQuery.data} onSaved={() => setMenuOpen(false)} />
+                  ) : null}
                   <DeleteFriend friendId={_friendId} disabled={outstanding?.length !== 0} />
                 </PopoverContent>
               </Popover>
@@ -242,6 +250,11 @@ const FriendPage: NextPageWithUser = ({ user }) => {
                 )}
               </div>
             ) : null}
+            {/* TheBox fork: what you owe them in USD prefills Venmo / PayPal */}
+            <PaymentOptions
+              handles={friendQuery.data}
+              owedUsd={owedUsdCents > 0 ? owedUsdCents / 100 : undefined}
+            />
             <RowList className="mx-4 mt-4 gap-3">
               {!expenseSearch.isFiltering && listedExpenses?.length === 0 && (
                 <EmptyState
