@@ -7,6 +7,32 @@ import { type PaymentHandles, hasPaymentHandles, paypalLink, venmoLink } from '~
 
 const row = 'flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-accent';
 
+/** Copy text via Clipboard API when available (HTTPS/localhost), falling back for plain HTTP LAN. */
+async function copyText(text: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback below.
+    }
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-9999px';
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    document.body.removeChild(textarea);
+  }
+}
+
 /**
  * TheBox fork: a friend's Venmo, PayPal and Zelle on their page (port of the app's
  * PaymentOptions). Venmo and PayPal open with what you owe them filled in, when you owe them in
@@ -57,10 +83,13 @@ export const PaymentOptions: React.FC<{
           type="button"
           className={row}
           onClick={() => {
-            navigator.clipboard
-              .writeText(handles.zelleContact!)
-              .then(() => toast.success(t('payment.copied'), { duration: 1500 }))
-              .catch(() => toast.error(t('payment.copy_failed')));
+            void copyText(handles.zelleContact!).then((ok) => {
+              if (ok) {
+                toast.success(t('payment.copied'), { duration: 1500 });
+              } else {
+                toast.error(t('payment.copy_failed'));
+              }
+            });
           }}
         >
           <span>
